@@ -1,0 +1,2558 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>文獻閱讀器 | Academic Paper Reader</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Phosphor Icons -->
+  <script src="https://unpkg.com/@phosphor-icons/web"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'Noto Sans TC', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+            serif: ['Newsreader', 'Lora', 'Noto Serif TC', 'Georgia', 'serif'],
+            mono: ['JetBrains Mono', 'Fira Code', 'monospace']
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    ::-webkit-scrollbar {
+      width: 5px;
+      height: 5px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(160, 160, 160, 0.35);
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(160, 160, 160, 0.6);
+    }
+    .paper-body-content {
+      line-height: 1.85;
+      letter-spacing: -0.01em;
+    }
+  </style>
+</head>
+<body class="bg-stone-50 text-stone-900 dark:bg-stone-950 dark:text-stone-100 h-screen flex flex-col font-sans overflow-hidden transition-colors duration-200">
+
+  <!-- Header -->
+  <header class="h-14 border-b border-stone-200 dark:border-stone-800 bg-white/85 dark:bg-stone-900/85 backdrop-blur px-4 flex items-center justify-between z-20 shrink-0">
+    <div class="flex items-center space-x-3">
+      <!-- Sidebar Toggle Button (Navbar) -->
+      <button id="btn-toggle-sidebar" title="收折/展開側邊欄 (快捷鍵: [ 或 Ctrl+B)" class="p-2 rounded-lg border border-stone-200 dark:border-stone-800 hover:bg-stone-100 dark:hover:bg-stone-800 text-stone-700 dark:text-stone-300 transition flex items-center justify-center">
+        <i class="ph ph-sidebar-simple text-lg"></i>
+      </button>
+
+      <div>
+        <h1 class="font-semibold text-sm md:text-base tracking-tight flex items-center gap-2">
+          文獻閱讀與分析器
+          <span id="active-tag-badge" class="hidden text-xs px-2 py-0.5 rounded-full bg-blue-100 dark:bg-blue-900/60 text-blue-700 dark:text-blue-300 font-mono font-medium"></span>
+        </h1>
+      </div>
+    </div>
+
+    <!-- Center/Right Action Bar -->
+    <div class="flex items-center space-x-1.5 md:space-x-2.5">
+      <!-- Reading Adjustments -->
+      <div class="flex items-center bg-stone-100 dark:bg-stone-800/80 rounded-lg p-0.5 border border-stone-200/70 dark:border-stone-700/70 text-xs">
+        <button id="btn-font-dec" title="縮小字級" class="p-1.5 rounded hover:bg-white dark:hover:bg-stone-700 text-stone-600 dark:text-stone-300 transition">
+          <i class="ph ph-text-t text-xs"></i><span class="text-[10px] font-bold">-</span>
+        </button>
+        <button id="btn-font-inc" title="放大字級" class="p-1.5 rounded hover:bg-white dark:hover:bg-stone-700 text-stone-600 dark:text-stone-300 transition">
+          <i class="ph ph-text-t text-sm"></i><span class="text-[10px] font-bold">+</span>
+        </button>
+        <div class="w-[1px] h-3.5 bg-stone-300 dark:bg-stone-700 mx-0.5"></div>
+        <button id="btn-width-toggle" title="切換閱讀版寬" class="px-2 py-1 rounded hover:bg-white dark:hover:bg-stone-700 text-stone-600 dark:text-stone-300 flex items-center gap-1 transition">
+          <i class="ph ph-arrows-out-line-horizontal text-sm"></i>
+          <span id="width-indicator" class="text-[11px] font-mono">一般</span>
+        </button>
+      </div>
+
+      <!-- Language Switcher -->
+      <button id="btn-lang-toggle" title="切換語言 / Switch Language" class="px-2.5 py-1.5 rounded-lg border border-stone-200 dark:border-stone-800 hover:bg-stone-100 dark:hover:bg-stone-800 text-xs font-mono font-semibold text-stone-700 dark:text-stone-300 transition flex items-center gap-1">
+        <i class="ph ph-translate text-sm"></i>
+        <span id="lang-indicator">EN</span>
+      </button>
+
+      <!-- JSON Actions -->
+      <button id="btn-open-import" class="inline-flex items-center space-x-1.5 px-3 py-1.5 rounded-lg bg-stone-900 text-white dark:bg-stone-100 dark:text-stone-900 hover:bg-stone-800 dark:hover:bg-stone-200 text-xs font-medium transition shadow-sm">
+        <i class="ph ph-file-arrow-up text-base"></i>
+        <span id="lbl-import-btn" class="hidden sm:inline">匯入 JSON</span>
+      </button>
+
+      <button id="btn-export-json" title="匯出所有文獻 (JSON)" class="p-2 rounded-lg border border-stone-200 dark:border-stone-800 hover:bg-stone-100 dark:hover:bg-stone-800 text-stone-600 dark:text-stone-300 transition">
+        <i class="ph ph-file-arrow-down text-base"></i>
+      </button>
+
+      <!-- Theme Switcher -->
+      <button id="btn-toggle-theme" title="切換亮暗主題" class="p-2 rounded-lg border border-stone-200 dark:border-stone-800 hover:bg-stone-100 dark:hover:bg-stone-800 text-stone-600 dark:text-stone-300 transition">
+        <i class="ph ph-moon dark:hidden text-base"></i>
+        <i class="ph ph-sun hidden dark:inline text-base"></i>
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Body Layout -->
+  <div class="flex-1 flex overflow-hidden relative">
+    <!-- Left Sidebar: Filter & Paper Listing -->
+    <aside id="sidebar-panel" class="w-80 md:w-96 lg:w-[410px] border-r border-stone-200 dark:border-stone-800 flex flex-col bg-white dark:bg-stone-900/50 shrink-0 select-none transition-all duration-300 ease-in-out overflow-hidden">
+      
+      <!-- Search & Controls Header -->
+      <div class="p-3 border-b border-stone-200 dark:border-stone-800 space-y-2.5">
+        <!-- Search bar with close arrow -->
+        <div class="flex items-center gap-2">
+          <div class="relative flex-1">
+            <i class="ph ph-magnifying-glass absolute left-3 top-2.5 text-stone-400 text-sm"></i>
+            <input 
+              type="text" 
+              id="search-input" 
+              placeholder="搜尋標題、作者、關鍵字、設備..." 
+              class="w-full pl-9 pr-7 py-1.5 text-xs rounded-lg border border-stone-200 dark:border-stone-700 bg-stone-50 dark:bg-stone-800/60 focus:bg-white dark:focus:bg-stone-800 focus:outline-none focus:ring-1 focus:ring-stone-400 transition"
+            >
+            <button id="btn-clear-search" class="hidden absolute right-2.5 top-2 text-stone-400 hover:text-stone-600 dark:hover:text-stone-200 text-xs">
+              <i class="ph ph-x"></i>
+            </button>
+          </div>
+          <button id="btn-collapse-sidebar" title="收折側邊欄" class="p-1.5 text-stone-400 hover:text-stone-700 dark:hover:text-stone-200 rounded-lg hover:bg-stone-100 dark:hover:bg-stone-800 transition shrink-0">
+            <i class="ph ph-caret-left text-base"></i>
+          </button>
+        </div>
+
+        <!-- Tag Filters / Categories Cloud -->
+        <div>
+          <div class="flex items-center justify-between text-[11px] text-stone-500 dark:text-stone-400 mb-1.5 px-0.5">
+            <span id="lbl-tags-heading" class="flex items-center gap-1 font-medium"><i class="ph ph-tag"></i> 關鍵標籤分類</span>
+            <div class="flex items-center gap-2">
+              <!-- 書籤篩選按鈕 -->
+              <button id="btn-filter-bookmarks" class="text-[11px] px-2 py-0.5 rounded-full border border-stone-200 dark:border-stone-700 hover:bg-stone-100 dark:hover:bg-stone-800 transition flex items-center gap-1">
+                <i class="ph ph-bookmark-simple"></i>
+                <span id="lbl-filter-bookmarks">已收藏</span>
+              </button>
+              <button id="btn-reset-tags" class="text-[10px] text-stone-400 hover:text-stone-800 dark:hover:text-stone-200 underline hidden">重設篩選</button>
+            </div>
+          </div>
+          <div id="tag-pills-container" class="flex flex-wrap gap-1 max-h-20 overflow-y-auto pr-1 py-0.5">
+            <!-- Dynamic tags -->
+          </div>
+        </div>
+
+        <!-- Meta status & Sorting -->
+        <div class="flex items-center justify-between text-[11px] text-stone-500 dark:text-stone-400 px-0.5 pt-1 border-t border-stone-100 dark:border-stone-800/80">
+          <div class="flex items-center gap-1.5">
+            <span id="paper-count-label">載入中...</span>
+            <span id="lbl-shortcut-hint" class="text-[10px] text-stone-400 dark:text-stone-500 hidden sm:inline" title="快捷鍵: ← / → 切換文獻，[ 收折側欄">(← / → 切換)</span>
+          </div>
+          <div class="flex items-center space-x-1">
+            <span id="lbl-sort" class="text-[10px] text-stone-400">排序:</span>
+            <select id="sort-select" class="bg-transparent text-[11px] font-mono text-stone-600 dark:text-stone-300 focus:outline-none cursor-pointer">
+              <option value="year-desc">年份 (新至舊)</option>
+              <option value="year-asc">年份 (舊至新)</option>
+              <option value="title-asc">標題 (A-Z)</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <!-- Scrollable Papers List -->
+      <div id="paper-list-container" class="flex-1 overflow-y-auto divide-y divide-stone-100 dark:divide-stone-800/60">
+        <!-- Rendered items -->
+      </div>
+    </aside>
+
+    <!-- Reading Pane -->
+    <main class="flex-1 overflow-y-auto bg-stone-50 dark:bg-stone-950 p-5 md:p-8 lg:p-10 flex justify-center w-full min-w-0">
+      <div id="reading-container" class="w-full max-w-3xl mx-auto transition-all duration-200">
+        <!-- Active paper full detail content -->
+      </div>
+    </main>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 bg-stone-900 text-white dark:bg-stone-100 dark:text-stone-900 text-xs px-3.5 py-2 rounded-lg shadow-lg flex items-center space-x-2 opacity-0 pointer-events-none transition-opacity duration-200">
+    <i class="ph ph-check-circle text-emerald-400 dark:text-emerald-600 text-sm"></i>
+    <span id="toast-text">已複製</span>
+  </div>
+
+  <!-- JSON Import Modal -->
+  <div id="import-modal" class="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm hidden flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-800 rounded-2xl w-full max-w-xl shadow-2xl flex flex-col overflow-hidden max-h-[90vh]">
+      <!-- Modal Header -->
+      <div class="px-5 py-3.5 border-b border-stone-200 dark:border-stone-800 flex items-center justify-between">
+        <div class="flex items-center space-x-2">
+          <i class="ph ph-brackets-curly text-base text-stone-700 dark:text-stone-300"></i>
+          <h2 id="modal-title" class="text-sm font-semibold">匯入文獻 JSON 資料</h2>
+        </div>
+        <button id="btn-close-modal" class="text-stone-400 hover:text-stone-600 dark:hover:text-stone-200 rounded p-1">
+          <i class="ph ph-x text-lg"></i>
+        </button>
+      </div>
+
+      <!-- Modal Body -->
+      <div class="p-5 overflow-y-auto space-y-4 text-xs">
+        <div>
+          <label id="lbl-step1" class="block text-stone-600 dark:text-stone-300 font-medium mb-1.5">1. 從檔案上傳 (.json)</label>
+          <div id="dropzone" class="border-2 border-dashed border-stone-300 dark:border-stone-700 hover:border-stone-400 dark:hover:border-stone-500 rounded-xl p-5 text-center cursor-pointer transition bg-stone-50 dark:bg-stone-800/40">
+            <i class="ph ph-cloud-arrow-up text-2xl text-stone-400 mb-1"></i>
+            <p id="lbl-dropzone" class="text-stone-600 dark:text-stone-300">點擊選擇檔案 或 將 .json 拖曳至此處</p>
+            <input type="file" id="file-input" accept=".json,application/json" class="hidden">
+          </div>
+        </div>
+
+        <div>
+          <div class="flex items-center justify-between mb-1.5">
+            <label id="lbl-step2" class="text-stone-600 dark:text-stone-300 font-medium">2. 或直接貼上 JSON 陣列</label>
+            <button id="btn-fill-sample-template" class="text-[11px] text-stone-500 hover:text-stone-800 dark:hover:text-stone-200 underline">
+              填入示範範本
+            </button>
+          </div>
+          <textarea 
+            id="json-textarea" 
+            rows="7" 
+            placeholder='[ { "title": "...", "authors": "...", "year": 2026, ... } ]'
+            class="w-full font-mono text-xs p-3 rounded-xl border border-stone-200 dark:border-stone-700 bg-stone-50 dark:bg-stone-800/70 focus:bg-white dark:focus:bg-stone-800 focus:outline-none focus:ring-1 focus:ring-stone-400"
+          ></textarea>
+        </div>
+      </div>
+
+      <!-- Modal Footer -->
+      <div class="px-5 py-3 border-t border-stone-200 dark:border-stone-800 bg-stone-50 dark:bg-stone-800/50 flex justify-between items-center">
+        
+        <button id="btn-load-bundled-data" class="text-xs text-stone-500 hover:text-stone-800 dark:hover:text-stone-200 underline">
+          還原至 14 篇原廠預設文獻庫
+        </button>
+        
+        <div class="flex space-x-2">
+          <button id="btn-cancel-modal" class="px-3.5 py-1.5 rounded-lg border border-stone-300 dark:border-stone-700 text-xs hover:bg-stone-100 dark:hover:bg-stone-800">
+            取消
+          </button>
+          <button id="btn-confirm-import" class="px-4 py-1.5 rounded-lg bg-stone-900 text-white dark:bg-stone-100 dark:text-stone-900 text-xs font-medium hover:bg-stone-800 dark:hover:bg-stone-200">
+            確認匯入
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // --- Bundled Literature Dataset ---
+    const BUNDLED_PAPERS = [
+        {
+          "id": "paper_meyer_2023",
+          "title": "Operando monitoring of gas bubble evolution in water electrolysis by single high-frequency impedance",
+          "journal": "Energy & Environmental Science (EES)",
+          "year": 2023,
+          "authors": "Quentin Meyer, Kamran Dastafkan, Shuhao Wang, Shuang Song, Qiang Zhang, Yansong Shen, Chuan Zhao",
+          "institution": "School of Chemistry and School of Chemical Engineering, University of New South Wales, Australia; Beijing Key Laboratory of Green Chemical Reaction Engineering and Technology, Department of Chemical Engineering, Tsinghua University, China",
+          "tags": ["Impedance", "Operando", "LBM", "HER", "AEM"],
+          "bookmarked": true,
+          "notes": "重點參考：利用 10-20 kHz 高頻阻抗直接監測活性面積遮蔽，可嘗試與光學顯微或高速相機時間軸做同步校正。",
+          "direction": {
+            "instruments": [
+              "CHI 760E 電化學工作站",
+              "自製原位光學電解槽",
+              "Nikon SMZ25 光學顯微鏡",
+              "NIS-Elements D 影像處理軟體",
+              "快速傅立葉轉換數值分析 (FFT)",
+              "陰離子交換膜水電解槽組件 (AEM water electrolyser)"
+            ],
+            "theories": [
+              "Shan-Chen 多相模型與浸入邊界法之格子玻爾茲曼模擬 (LBM)",
+              "高頻最小相位角阻抗原理 (High-frequency minimum phase impedance)",
+              "三相線氣泡接觸角與附著力平衡",
+              "Cassie-Baxter 至 Wenzel 潤濕態動態轉變"
+            ]
+          },
+          "summary": "研究提出以最佳單一高頻交流阻抗 (10–20 kHz，相角 <1°) 作為原位監測電解水析氣氣泡演化的電化學技術。在此高頻下，法拉第電荷轉移與傳質阻抗的干擾降至最低，動態電阻波動振幅直接正比於氣泡遮蔽電極活性面積的動態變化。研究結合光學顯微鏡驗證了玻碳電極、泡沫鎳及超疏氣異質階層結構催化劑 (Ni(OH)2@N-NiC/NF)，並在不透光的 AEM 電解槽全電池中驗證了此技術在工業級電流密度下監測氣泡演化的可行性。",
+          "outlook": {
+            "limitations": [
+              "單頻阻抗法無法主動消除氣泡，且無法直接定量測量單一氣泡的幾何尺寸與生長脫離速率",
+              "高電流密度下大量氣泡訊號容易重疊引發非週期性訊號，且商用電化學工作站取樣頻率受限"
+            ],
+            "futureDirections": [
+              "開發高取樣頻率電化學工作站以提升時間解析度",
+              "結合具透明視窗之改良式工業電解槽進行原位光學與阻抗同步校正",
+              "將高頻阻抗監測整合於氣泡回饋控制系統"
+            ]
+          },
+          "doi": "10.1039/d3ey00182b"
+        },
+        {
+          "id": "paper_mulk_2026",
+          "title": "Experimental investigation of hydrogen bubble dynamics and electrochemical performance on flat and surface modified stainless-steel electrodes using shadowgraphy imaging",
+          "journal": "Renewable Energy",
+          "year": 2026,
+          "authors": "Waqad Ul Mulk, A. Rashid A. Aziz, Mhadi A. Ismael, Mior A. Said, Asghar Ali Ghoto, Mohammed Aider",
+          "institution": "CSRIEM and Department of Mechanical Engineering, Universiti Teknologi Petronas, Malaysia; King Fahd University of Petroleum & Minerals, Saudi Arabia; Laval University, Canada",
+          "tags": ["Sandblasting", "Shadowgraphy", "Roughness", "HER", "Stainless Steel"],
+          "bookmarked": false,
+          "notes": "",
+          "direction": {
+            "instruments": [
+              "噴砂處理系統 (50 μm 氧化鋁磨料 Al2O3)",
+              "場發射掃描式電子顯微鏡 (SEM)",
+              "原子力顯微鏡 (AFM)",
+              "液滴形狀分析儀",
+              "高速攝影系統 (Phantom Miro M310 + Microscope-K2，6000 fps / 3000 fps)",
+              "MATLAB 氣泡輪廓識別演算法",
+              "三電極電化學槽"
+            ],
+            "theories": [
+              "陰極析氫反應動力學 (Volmer-Heyrovsky 機制)",
+              "Tafel 斜率擬合與雙電層電容 (Cdl) 評估",
+              "微米凹坑毛細潤濕性增益效應",
+              "多階段氣泡生長模型 (壓力控制、擴散控制、反應控制)"
+            ]
+          },
+          "summary": "透過調節噴砂噴嘴距離 (50 至 175 mm) 在 SS-316L 不鏽鋼電極表面構築出不同粗糙度與微凹坑分佈的電極，並利用背光陰影成像系統與電化學測試評估其對析氫氣泡動力學之影響。結果顯示最佳化噴砂電極 (SB6，噴距 175 mm) 親水性大幅提升 (接觸角由平面的 66.3° 降至 40.9°)，氣泡成核點顯著增加且脫離半徑由 131.07 μm 降至 34.36 μm，脫離週期顯著縮短，過電位降至 201.5 mV (@10 mA cm⁻²)，電荷轉移電阻自 248.3 Ω 降至 32.4 Ω。",
+          "outlook": {
+            "limitations": [
+              "粗糙度與微孔隙增加使電極表面鈍化膜受損，鹼液浸泡下的腐蝕速率自 0.00217 mm/yr 驟增至 0.02464 mm/yr，存在耐久性與抗腐蝕的權衡難題"
+            ],
+            "futureDirections": [
+              "在連續流動電解槽 (Flow cell) 中進行大電流密度 (0.5–1.0 A cm⁻²) 長期運轉驗證 (≥500 小時)",
+              "研究堆疊壓縮下的微結構機械穩定性",
+              "開發平衡催化活性與耐蝕鈍化層之表面改質工藝"
+            ]
+          },
+          "doi": "10.1016/j.renene.2026.125639"
+        },
+        {
+          "id": "paper_oliveira_2026",
+          "title": "Hydrogen bubble dynamics and flow fields in saline water electrolysis",
+          "journal": "International Journal of Hydrogen Energy",
+          "year": 2026,
+          "authors": "Jeferson Diehl de Oliveira, Reinaldo Rodrigues de Souza, Jacqueline Biancon Copetti, Elaine Maria Cardoso",
+          "institution": "UNESP-São Paulo State University, Brazil; Instituto Superior Técnico, Universidade de Lisboa, Portugal; Unisinos University, Brazil",
+          "tags": ["Optical Flow", "Phase Correlation", "Saline Water", "Void Fraction", "Vorticity"],
+          "bookmarked": false,
+          "notes": "",
+          "direction": {
+            "instruments": [
+              "壓克力透明電解槽",
+              "垂直圓管不銹鋼電極 (長度 756 mm)",
+              "高亮度可調 LED",
+              "高速相機 (500 fps，解析度 60 μm/pixel)",
+              "直流穩壓電源",
+              "影像亮度正規化前處理模組"
+            ],
+            "theories": [
+              "基於純量傳輸之物理光流法 (Physics-based Optical Flow)",
+              "二維離散傅立葉轉換相相關法 (PCM，用於氣相含氣率與位移檢測)",
+              "泊松-玻爾茲曼方程式電位分佈模擬",
+              "開爾文-亥姆霍茲不穩定性與兩相流渦度場動力學"
+            ]
+          },
+          "summary": "以 3.5 g/L 稀釋鹽水為電解液，在工業級管狀電極上利用無示蹤粒子的物理光流法與相相關法，研究不同電流密度 (1–18 A/m²) 下的氫氣與氯氣氣泡動力學及誘導流場。研究證實氣泡成核脫離引發強烈微對流，陰極向上兩相射流垂直速度隨電流密度增大至近 3 mm/s，並在電極間形成顯著的非對稱流場與渦度羽流；平均產氫氣體體積在 12 A/m² 以下隨電流密度呈線性成長，超過此值後因介面氣泡聚併與流體阻力而趨向飽和 (約 0.07 mL)。",
+          "outlook": {
+            "limitations": [
+              "光流法僅能捕捉氣液介面擾動在二維平面的速度，無法直接量測液相三維深度的法向速度分量",
+              "低鹽度鹽水仍存在氯氣析出與電極微腐蝕問題，且高電流下氣簾堆疊會遮蔽陽極附近的對流觀測"
+            ],
+            "futureDirections": [
+              "結合三維斷層掃描或立體攝影技術以補足第三維度流場",
+              "探索抑制氯析出反應 (CIOR) 之高選擇性催化劑在真實高鹽度海水中的兩相流動耦合機制"
+            ]
+          },
+          "doi": "10.1016/j.ijhydene.2026.155556"
+        },
+        {
+          "id": "paper_mei_2023",
+          "title": "Measuring three-dimensional bubble dynamics for hydrogen production via water electrolysis",
+          "journal": "Physics of Fluids",
+          "year": 2023,
+          "authors": "Xiaohan Mei, Shu Yuan, Congfan Zhao, Xiaohui Yan, ChangYing Zhao, Qian Wang",
+          "institution": "School of Mechanical Engineering, Shanghai Jiao Tong University, China",
+          "tags": ["Stereoscopic", "3D PTV", "Shadowgraphy", "AWE", "Lagrangian"],
+          "bookmarked": true,
+          "notes": "雙視角鏡面系統設計精巧，可參考其 3D PTV 演算法在微流道中的深度重建校正流程。",
+          "direction": {
+            "instruments": [
+              "雙視角立體陰影成像系統 (配備四面拋物面反射鏡)",
+              "雙高速攝影機同步觸發模組 (Photron SA-Z 與 Photron Fastcam mini A50，2000 fps)",
+              "微米級網格標定板",
+              "Gamry Reference 5000 電化學工作站",
+              "粗糙鎳網與光滑鎳板電極"
+            ],
+            "theories": [
+              "串聯相關演算法 (CCM，小氣泡高斯光度模板匹配)",
+              "圓邊界閾值交替最佳化 (大氣泡偵測)",
+              "氣泡尺寸輔助立體質點追蹤測速技術 (3D PTV)",
+              "Fritz 氣泡脫離直徑模型與 Stokes 浮升終端速度定律"
+            ]
+          },
+          "summary": "建立了一套基於雙視角立體陰影成像與改進型 3D PTV 演算法的量測技術，克服傳統二維成像缺乏深度資訊及景深過淺的缺點，實現了對鹼性電解水微米級氫氣氣泡 (30–100 μm) 三維空間位置、幾何粒徑、拉格朗日運動軌跡及三維速度向量的高精度重建。結果顯示氣泡在上升過程中會受流體渦旋擠壓而朝中央軸向產生橫向偏移；粗糙鎳網表面的微空隙降低了成核能壘，產生小而密的氣泡，使其脫離頻率大幅高於光滑鎳板。",
+          "outlook": {
+            "limitations": [
+              "立體成像系統在光軸深度方向 (Z 軸) 的誤差仍高於平面 (X-Y 軸) 4 至 5 倍",
+              "受限於光學放大倍率與繞射極限，系統目前無法可靠辨識半徑小於 30 μm 的超細微氣泡"
+            ],
+            "futureDirections": [
+              "進一步優化多視角光學校正模型以抑制深度重構發散",
+              "將該三維全場量測架構應用於複雜流道、高溫或具外部微擾 (如聲射流) 的工業電解槽氣泡脫離評估"
+            ]
+          },
+          "doi": "10.1063/5.0173622"
+        },
+        {
+          "id": "paper_hu_2025",
+          "title": "Bubble-surface detachment kinetics: Resolving the oxygen bubble detachment threshold in heterogeneous water electrolysis",
+          "journal": "Electrochimica Acta",
+          "year": 2025,
+          "authors": "Jiaxuan Hu, Changqing Guo, Jueshuo Fan, Muhammad Abdul Basit, Yan Shi, Qi Bao, Liqiao Jiang, Changfeng Yan",
+          "institution": "School of Energy Science and Engineering, University of Science and Technology of China; Guangzhou Institute of Energy Conversion, Chinese Academy of Sciences",
+          "tags": ["OER", "PEMWE", "Force Balance", "Marangoni", "Contact Line"],
+          "bookmarked": false,
+          "notes": "",
+          "direction": {
+            "instruments": [
+              "Versa STAT 3A 電化學工作站",
+              "微米級高解析度高速相機 (Dhyana 95 V2，250 fps，空間解析度 2 μm)",
+              "接觸角測量儀",
+              "場發射掃描式電子顯微鏡 (SEM)",
+              "手動噴塗催化劑製備系統 (針對 IrO2/Nafion 於矽晶圓載體)"
+            ],
+            "theories": [
+              "三相接觸線微觀力平衡模型",
+              "經典成核理論與擴散控制氣泡生長模型 (Db = b·t^0.5)",
+              "Rayleigh 慣性力方程與 Berthelot 規則 (固-液介面張力估算)",
+              "濃度梯度溶質馬蘭戈尼力 (Solutal Marangoni force) 與介面電場力"
+            ]
+          },
+          "summary": "針對質子交換膜水電解 (PEMWE) 陽極析氧反應 (OER)，建構了一套考量多重微觀物理力的氣泡脫離數理預測模型。傳統 Fritz 公式僅考慮浮力與氣液表面張力導致高達 90% 的預測誤差；本模型將微觀接觸線實際固液介面張力、微層附加壓力、介面電場力以及因氧氣過飽和所引發的下向「溶質馬蘭戈尼力」納入統一架構。透過三種不同 IrO2 負載粗糙度電極之高速觀測驗證，證實粗糙度拉長三相接觸線與高電流下急遽增強的向下溶質馬蘭戈尼力是導致脫離直徑延遲放大的關鍵，新模型之脫離半徑預測誤差成功控制在 ±12% 以內。",
+          "outlook": {
+            "limitations": [
+              "模型中對三相接觸線進行了幾何連續性簡化，尚未涵蓋原子或奈米尺度下的分子動態吸附與雙電層重構",
+              "電場力與表面電荷密度的估算目前仍依賴巨觀常數近似"
+            ],
+            "futureDirections": [
+              "利用原位光譜或高解析探針量測真實三相線之電位分佈與過飽和度",
+              "將此多力平衡架構自析氧擴展至析氫反應以及沸騰換熱模型"
+            ]
+          },
+          "doi": "10.1016/j.electacta.2025.147115"
+        },
+        {
+          "id": "paper_wang_2025",
+          "title": "Advanced bubble control engineered electrodes for high-efficient hydrogen evolution",
+          "journal": "Renewable and Sustainable Energy Reviews",
+          "year": 2025,
+          "authors": "Xiaolong Wang, Wenhao Li, Mingzhu Xie, Xiaowei Wang, Yong Shuai, Zhaolong Wang",
+          "institution": "School of Energy Science and Engineering and Zhengzhou Research Institute, Harbin Institute of Technology, China; China Academy of Launch Vehicle Technology, China",
+          "tags": ["3D Printing", "Micro-cone", "Laplace Pressure", "Solar Hydrogen", "Bubble Ejection"],
+          "bookmarked": false,
+          "notes": "",
+          "direction": {
+            "instruments": [
+              "面投影微立體光刻 3D 列印系統 (PμSL)",
+              "化學鍍鎳沉積設備",
+              "高速攝影系統 (HX-7S, NAC Memrecam)",
+              "接觸角測量儀",
+              "飛行時間二次離子質譜儀 (TOF-SIMS)",
+              "CHI 660E 電化學工作站",
+              "戶外單晶矽太陽能光伏陣列 (20 W, 5 V)"
+            ],
+            "theories": [
+              "非對稱幾何梯度拉普拉斯壓力差 (PL = 2γ/R1 - 2γ/R2)",
+              "氣泡垂直受力平衡理論 (含浮力、電解驅動力、電極幾何約束、溶質馬蘭戈尼力)",
+              "雙電層電容 (Cdl) 與電化學活性面積評估模型"
+            ]
+          },
+          "summary": "設計並利用 PμSL 3D 列印技術製造了一種具有非對稱三維微錐陣列的工程電極，並在其表面化學沉積鎳基催化層。微錐體結構能在垂直方向建立起內生拉普拉斯壓力梯度，使原位生成的微米級析氫氣泡在相鄰四錐間自驅動向上定向傳輸並在尖端彈射脫離，脫離週期縮短至 224 ms，氣泡覆蓋率顯著降至 5% 以下。在 1.7 V vs. RHE 下達到 80 mA cm⁻² 的電流密度，產氫收集速率較商用泡沫鎳提升 32.3%，且在戶外太陽能直驅長期電解測試中維持數小時無氣泡滯留。",
+          "outlook": {
+            "limitations": [
+              "高精度 PμSL 3D 列印設備製作大面積工業電極時成本偏高且列印時長較長",
+              "聚合物光固化樹脂基底的耐熱性、長效化學穩定性與機械強度在極端工業高溫強酸工況下仍待驗證"
+            ],
+            "futureDirections": [
+              "開發高通量、低成本的工業級微錐結構連續成型設備 (如奈米壓印或金屬粉末增材製造)",
+              "探索兼具高活性與長壽命的無貴金屬合金鍍層改質工藝"
+            ]
+          },
+          "doi": "10.1016/j.rser.2025.116368"
+        },
+        {
+          "id": "paper_babich_2025",
+          "title": "Oxygen versus Hydrogen Bubble Dynamics during Water Electrolysis at Microelectrodes",
+          "journal": "PRX Energy",
+          "year": 2025,
+          "authors": "Alexander Babich, Aleksandr Bashkatov, Milad Eftekhari, Xuegeng Yang, Peter Strasser, Gerd Mutschke, Kerstin Eckert",
+          "institution": "Helmholtz-Zentrum Dresden-Rossendorf, Germany; University of Twente, Netherlands; TU Dresden, Germany; TU Berlin, Germany",
+          "tags": ["OER vs HER", "Schlieren", "PTV", "Microelectrode", "Marangoni"],
+          "bookmarked": false,
+          "notes": "",
+          "direction": {
+            "instruments": [
+              "鉑微電極系統 (Pt microelectrode, Ø100 μm)",
+              "高速陰影成像系統 (1 kHz, 1000 pixels/mm)",
+              "質點追蹤測速技術 (PTV，5 μm 聚苯乙烯示蹤微粒)",
+              "紋影成像光學技術 (Schlieren imaging technique，標準柱狀透鏡標定)",
+              "高頻微電阻訊號採集"
+            ],
+            "theories": [
+              "Joule 加熱驅動之熱毛細馬蘭戈尼對流 (Thermocapillary Marangoni)",
+              "硫酸根陰離子富集引發之溶質馬蘭戈尼對流 (Solutocapillary Marangoni)",
+              "折射率場梯度積分理論 (∂n/∂x 積分)",
+              "微氣泡地毯模型 (Microbubble carpet thickness δcrit) 與多力動態平衡"
+            ]
+          },
+          "summary": "在 0.5 M H2SO4 酸性電解液中，同步結合高速陰影法、PTV 與紋影成像，對鉑微電極上析氧 (OER) 與析氫 (HER) 單氣泡動力學進行高解析對比研究。研究發現氧氣氣泡底部存在厚度約 25 μm 的緻密微氣泡地毯，其厚度顯著大於氫氣氣泡，改善了電極邊緣的電流分佈並導致更高的平均反應電流與更強的熱毛細馬蘭戈尼對流 (介面最高流速達 32.7 mm/s)；紋影成像首次捕捉到氧氣泡介面週期性剝離的細絲結構 (Filaments)，證實是由電極表面質子析出引發硫酸根陰離子富集產生的「溶質效應」，為電催化介面熱-質耦合提供了直接物理證據。",
+          "outlook": {
+            "limitations": [
+              "微電極在極高過電位下 (|E| ≥ 4 V) 會產生強烈 Joule 熱效應，此機制是否能直接推廣至操作電流密度較低或強對流的商用巨觀電解槽仍存在爭議",
+              "紋影成像對光路微擾極度敏感，難以直接應用於非透明電解槽"
+            ],
+            "futureDirections": [
+              "進一步建立數值模型量化微氣泡地毯內部氣-液兩相微流道之歐姆阻抗",
+              "將紋影-PTV 多場同步觀測技術拓展至鹼性電解液 (如 KOH) 與工業級流動電解槽"
+            ]
+          },
+          "doi": "10.1103/PRXEnergy.4.013011"
+        },
+        {
+          "id": "paper_park_2025",
+          "title": "Combined effects of electrode morphology and electrolyte composition on single H2 gas bubble detachment during hydrogen evolution reaction",
+          "journal": "Nanoscale",
+          "year": 2025,
+          "authors": "Sunghak Park, Aleksandr Bashkatov, Jordy J. J. Eggebeen, Siyoung Lee, Detlef Lohse, Dominik Krug, Marc T. M. Koper",
+          "institution": "Sungkyunkwan University, Republic of Korea; RWTH Aachen University, Germany; Leiden University, Netherlands; University of Twente, Netherlands",
+          "tags": ["Marangoni Reversal", "Roughness", "Pt Microelectrode", "Necking", "HER"],
+          "bookmarked": false,
+          "notes": "",
+          "direction": {
+            "instruments": [
+              "Pt 圓盤微電極 (Ø100 μm)",
+              "金剛石研磨膏 (拋光至 0.05 μm) 與碳化矽砂紙 (10.3 μm)",
+              "掃描式電子顯微鏡 (SEM)",
+              "原子力顯微鏡 (AFM)",
+              "Bio-Logic SP300 高靈敏度電化學工作站",
+              "高速陰影成像系統 (Photron FASTCAM NOVA S16，空間解析度 996 pix/mm)",
+              "開路電位 (OCP) 瞬態脈衝中斷測試"
+            ],
+            "theories": [
+              "溶質與熱馬蘭戈尼力方向判定模型 (表面張力梯度增量 dγ/dc 及溫度梯度 dγ/dT)",
+              "三相接觸線釘扎力 (Pinning force, Fp = 2π·rc·σ·sinθ)",
+              "微氣泡地毯力學平衡模型 (Carpet thickness δ vs. Buoyancy & Marangoni forces)",
+              "雙電層法拉第電量計演算法"
+            ]
+          },
+          "summary": "透過系統性調控 Pt 微電極表面粗糙度 (AFM RMS 9.6 nm vs. 186 nm) 與電解液組成 (正表面張力梯度 1 M H2SO4 與負表面張力梯度 1 M HCl)，深入揭示電極形貌與馬蘭戈尼力方向對析氫單氣泡脫離行為的耦合機制。研究發現，在馬蘭戈尼力指向電極內部時 (如 H2SO4 全域或 HCl 高電流區)，氣泡緊貼電極表面形成微氣泡頸縮 (Necking)，此時脫離半徑強烈依賴粗糙度 (粗糙面因微空隙破壞釘扎力使脫離半徑大幅縮小)；反之，當馬蘭戈尼力背向電極向外推時 (如 HCl 低電流區)，氣泡懸浮於較厚的地毯上，脫離尺寸表現出「與粗糙度無關 (Roughness-independent)」的特性。",
+          "outlook": {
+            "limitations": [
+              "光學陰影成像在解析氣泡根部微米級接觸頸 (Necking, rc ≈ 3–5 μm) 與微氣泡地毯微觀結構時仍受限於光學繞射與離焦限制",
+              "高電流下熱效應與濃度效應的精確理論邊界仍需高精度局部溫度感測"
+            ],
+            "futureDirections": [
+              "發展奈米級光學超解析或近場聲學顯微術直接動態捕捉接觸線頸縮過程",
+              "將電解液組分調控與微納織構設計結合，實現零附加能耗的高效被動除泡電極"
+            ]
+          },
+          "doi": "10.1039/d5nr00234f"
+        },
+        {
+          "id": "paper_bodappa_2025",
+          "title": "Probing Electrocatalytic Gas Evolution Reaction at Pt by Force Noise Measurements. Part 1. Hydrogen",
+          "journal": "The Journal of Physical Chemistry Letters",
+          "year": 2025,
+          "authors": "Nataraju Bodappa, Zixiao Zhang, Ramin Yazdaanpanah, Wyatt Behn, Kirk H. Bevan, Gregory Jerkiewicz, Peter Grutter",
+          "institution": "Department of Physics, McGill University, Canada; Department of Chemistry, Queen's University, Canada",
+          "tags": ["EC-AFM", "Force Noise", "1/f^2 Noise", "Pt UME", "Coalescence"],
+          "bookmarked": false,
+          "notes": "",
+          "direction": {
+            "instruments": [
+              "原位電化學原子力顯微鏡系統 (Asylum MFP-3D + ORCA 導電探針夾具)",
+              "鍍鉑導電懸臂梁 (Pt-coated cantilever, k = 5.72 N/m) 與無針尖矽懸臂梁",
+              "高頻外部數位化資料採集系統 (採樣率 2.5 MHz，頻寬 1 MHz)",
+              "Pt 超微電極 (Pt UME, Ø25 μm)",
+              "倒立式光學顯微鏡"
+            ],
+            "theories": [
+              "懸臂梁力噪聲功率譜密度分析 (Force noise PSD, Sδx(f))",
+              "微氣泡聚併引發的 1/f^2 噪聲物理模型 (Steyer 預測模型 α ≈ -2)",
+              "雙電層瞬態充放電積分 (Double-layer charge density qDL 投影分析)",
+              "氣泡微浮力與探針偏轉力平衡理論"
+            ]
+          },
+          "summary": "首次將原子力顯微鏡 (AFM) 力噪聲量測技術應用於電催化析氣反應，在 0.1 M K2SO4 弱鹼性介面下即時量測 Pt 超微電極 (UME) 上氫氣成核、生長、聚併與脫離的微觀力學特徵。當過電位跨越臨界閾值產生氣泡時，AFM 懸臂梁偵測到顯著超出儀器背景底噪的「過量力噪聲」，且其低頻功率譜嚴格遵循 α = -2 的冪律分佈，實驗證實該噪聲源自於底層微氣泡向大氣泡的瞬態聚併；結合計時安培法與原位光學顯微鏡發現，在此微環境下直徑 28–124 μm 的較大氣泡會長期釘扎於電極表面，僅在電極邊緣釋放 1–10 μm 的細小氣泡，該釘扎現象是導致產氫活性衰退的主因。",
+          "outlook": {
+            "limitations": [
+              "AFM 導電探針與懸臂梁的存在對局部流場與化學反應具有微觀物理干擾 (例如機械接觸可能誘發額外的氣泡聚併)",
+              "懸臂梁受限於液相阻尼效應，在高頻區段的微小位移容易被熱噪聲淹沒"
+            ],
+            "futureDirections": [
+              "利用非接觸式力噪聲成像消除針尖幾何干擾",
+              "將力噪聲光譜拓展至空間二維掃描，以奈米級解析度對電極表面微孔與缺陷之氣泡成核核心進行定位與活化能解析"
+            ]
+          },
+          "doi": "10.1021/acs.jpclett.5c00053"
+        },
+        {
+          "id": "paper_fujimura_2019",
+          "title": "Analysis of the effect of surface wettability on hydrogen evolution reaction in water electrolysis using micro-patterned electrodes",
+          "journal": "Electrochemistry Communications",
+          "year": 2019,
+          "authors": "Tatsuki Fujimura, Wakana Hikima, Yasuhiro Fukunaka, Takayuki Homma",
+          "institution": "Graduate School of Advanced Science and Engineering, Waseda University, Japan",
+          "tags": ["Micro-pattern", "Photolithography", "Ni Array", "Wettability", "AWE"],
+          "bookmarked": false,
+          "notes": "",
+          "direction": {
+            "instruments": [
+              "半導體光刻微影製程設備",
+              "週期性換向電沉積系統 (PR electrodeposition)",
+              "場發射掃描式電子顯微鏡 (SEM)",
+              "接觸角測量儀",
+              "高速 CCD 相機 (HAS-U2, DITECT corp.，400 fps)",
+              "電化學分析儀 (HZ-7000, Hokuto Denko)"
+            ],
+            "theories": [
+              "Cassie-Baxter / Wenzel 粗糙表面潤濕性理論",
+              "電催化析氫 (HER) 反應動力學與 Tafel 極化行為",
+              "電極歐姆電阻損耗 (Ohmic resistance) 與氣泡氣簾屏蔽效應 (Bubble-shielding)"
+            ]
+          },
+          "summary": "透過微影與電沉積技術在銅基板上精確構築出直徑 5–10 μm、間距 5–10 μm 的規律半球狀鎳微圓點陣列，利用控制 Ni 沉積步數與幾何覆蓋率 (20% 至 100%) 來調控電極表面的局部潤濕性。研究發現在 1.0 M KOH 鹼性電解液中，較高的 Ni 微結構覆蓋率會使電極表觀接觸角增加 (疏水/親氣性增強)；原位高速攝影顯示，疏水性電極表面的微米氣泡極易相互聚併長成較大氣泡，加劇了電極表面活性點位的屏蔽並引發更高的歐姆電壓降，證實透過電極微陣列形貌精準調控局部潤濕性可顯著降低析氫過電位。",
+          "outlook": {
+            "limitations": [
+              "實驗僅在極低的電流密度 (-20 mA cm⁻²) 下進行二維巨觀動態評估，尚未探索高電流密度工業工況下的氣泡覆蓋動態",
+              "Cu 基底在長時間極化下存在潛在的介面剝離與微電池電化學腐蝕風險"
+            ],
+            "futureDirections": [
+              "將微圖案化陣列轉移至工業級純鎳或不銹鋼金屬基板上進行大電流壽命測試",
+              "探索微米圓點結合奈米級親水塗層之雙尺度分級結構對微小氣泡彈射脫離的促進作用"
+            ]
+          },
+          "doi": "10.1016/j.elecom.2019.02.018"
+        },
+        {
+          "id": "xie_droplet_2026",
+          "title": "Recent advances in boosting interfacial bubble dynamics with external fields",
+          "journal": "Droplet (Wiley)",
+          "year": 2026,
+          "authors": "Wenlu Xie, Yanwei Zhang, Yi Liu, Yiming Wei, Jing-Li Luo, Chenyu Xu",
+          "institution": "浙江大學清潔能源利用國家重點實驗室 / 加拿大阿爾伯塔大學",
+          "tags": ["Acoustic", "Electrocatalysis", "Magnetic", "Thermal", "Force"],
+          "bookmarked": false,
+          "notes": "",
+          "systemType": "電催化析氣 (HER / OER 水電解)",
+          "externalField": "聲場 (20-408 kHz)、磁場 (0.1-1.0 T)、熱場、外力壓力震盪 (1-5 bar)",
+          "fieldMechanism": "聲射流與聲孔蝕破壞三相線、微磁流體 (micro-MHD) 微對流、熱毛細馬蘭戈尼剪切",
+          "keyImprovement": "氣泡脫離直徑縮小高達 76.3%，電解槽電壓降達 100-240 mV，電流密度提升 30-44%",
+          "summary": "本篇綜述系統探討在氣體析出反應 (如水電解產氫 HER、產氧 OER 等) 中，氣泡附著阻礙傳質與提升過電位之難題。文章全面回顧並對比了聲場 (Sound)、磁場 (Magnetism)、熱場 (Heat)、外力場 (Force，含壓力震盪 Pressure swing 與機械振動 Mechanical vibration) 及光場 (Light) 等主動物理外場調控技術。結論指出，外場能有效調控氣液固介面微環境、打破三相線附著平衡、加速微對流與氣泡脫離，從而大幅降低電解槽能耗、電壓降與傳質阻力，比起傳統被動微結構設計具備更高的動態調控彈性。",
+          "direction": {
+            "instruments": [
+              "高速顯微光學成像 (High-speed Microscopic Imaging)",
+              "原位中子束成像 (In situ Neutron Imaging，穿透多孔介質與電極層)",
+              "粒子追蹤測速技術 (PTV / PIV，解析氣泡微渦流)",
+              "電化學微小雜訊監測 (Electrochemical noise analysis)",
+              "微熱通量感測器 (Micro-heat flux sensors) 與分散式聲學感測",
+              "超音波壓電換能器 (Piezoelectric transducers) 與永磁陣列"
+            ],
+            "theories": [
+              "氣泡生長脫離力平衡：浮力 (Fb)、毛細吸附力 (Fs) 與剪切力 (Fτ) 之失衡",
+              "聲流與聲孔蝕：交變聲壓引發指向性微射流，共振潰滅震波剝離氣泡",
+              "熱毛細馬蘭戈尼效應：焦耳熱引發表面張力梯度 (dγ/dT < 0) 形成雙渦流剪切",
+              "多尺度模擬架構：巨觀 CFD (Navier-Stokes/VOF)、中觀晶格玻爾茲曼法 (LBM)、微觀分子動力學 (MD)"
+            ]
+          },
+          "outlook": {
+            "limitations": [
+              "超音波強烈孔蝕震波容易剝離易碎催化劑顆粒，損害電極長期耐久度",
+              "磁場極端依賴反應體系的電導率與離子濃度，驅動力受限",
+              "熱場局部過熱能耗高且容易破壞質子交換膜 (PEM)",
+              "傳統高速攝影資料量龐大，無法實現即時動態反饋閉迴路控制"
+            ],
+            "futureDirections": [
+              "跨尺度多物理場協同 (Multi-field Synergy，如磁-聲耦合或光-熱-電整合)",
+              "非熱載流子效應對固-液-氣介面電雙層張力微觀調控的探索",
+              "AI/ML 增益的即時多尺度預測模型",
+              "開發基於感測反饋的自適應閉迴路即時控制系統 (Adaptive feedback control)"
+            ]
+          },
+          "doi": "10.1002/dro2.70062"
+        },
+        {
+          "id": "cho_ultrason_2021",
+          "title": "Hydrodynamic behavior of bubbles at gas-evolving electrode in ultrasonic field during water electrolysis",
+          "journal": "Ultrasonics Sonochemistry",
+          "year": 2021,
+          "authors": "K. M. Cho, P. R. Deshmukh, W. G. Shin",
+          "institution": "Chungnam National University, South Korea",
+          "tags": ["Acoustic", "Electrocatalysis"],
+          "bookmarked": false,
+          "notes": "",
+          "systemType": "垂直不鏽鋼電極水電解 (HER 析氫反應)",
+          "externalField": "20 kHz 超音波聲場 (功率密度 < 1 W/cm²)",
+          "fieldMechanism": "聲射流 (Acoustic streaming) 增加電解液相對流速，微氣泡高頻擾動接觸線",
+          "keyImprovement": "氣泡平均脫離直徑由 71.8 μm 降至 17.0 μm (縮小 76.3%)，脫離時間縮短 77.8%，電流密度增加 8.92%",
+          "summary": "本實驗利用 20 kHz 超音波場直接作用於水電解產氫電極。高速攝影觀察證實，超音波引發之流體拖曳剪切力與表面微震盪能顯著減小氣泡在垂直電極上的附著時間與尺寸，促使微小氣泡在未合併前迅速脫離，並將電極表面氣泡覆蓋率自 88% 大幅降低，成功降低歐姆極化損失與電壓波動。",
+          "direction": {
+            "instruments": [
+              "超高速攝影相機 (High-speed camera, 5000-10000 fps)",
+              "長工作距離顯微鏡頭模組 (Long-working distance zoom lens)",
+              "20 kHz 壓電超音波換能器與可調式功率擴大器",
+              "垂直雙室電解反應槽與恆電位儀 (Potentiostat/Galvanostat)"
+            ],
+            "theories": [
+              "聲場輻射力與聲流微剪切公式：Fτ = η · (∂u / ∂y)",
+              "動態接觸角遲滯 (Contact angle hysteresis) 與三相線收縮判據",
+              "氣泡遮蔽因子與電解液有效導電度關係 (Bruggeman 方程)"
+            ]
+          },
+          "outlook": {
+            "limitations": [
+              "長時間持續超音波震盪導致電解液溫度不可控上升",
+              "無法精確監測聲流微射流撞擊三相線瞬間的微秒級動態",
+              "固定功率持續開啟造成非必要的額外能量損耗"
+            ],
+            "futureDirections": [
+              "結合脈衝調制超音波 (Pulsed ultrasound) 以降低熱累積與能耗",
+              "導入超低延遲光學感測進行氣泡成核即時監控"
+            ]
+          },
+          "doi": "10.1016/j.ultsonch.2021.105796"
+        },
+        {
+          "id": "zou_nat_boiling_2016",
+          "title": "Steady state vapor bubble in pool boiling and contact-line evaporation dynamics",
+          "journal": "Nature Scientific Reports",
+          "year": 2016,
+          "authors": "A. Zou, A. Chanana, A. Agrawal, P. C. Wayner, S. C. Maroo",
+          "institution": "Syracuse University, USA",
+          "tags": ["Boiling", "Thermal"],
+          "bookmarked": false,
+          "notes": "",
+          "systemType": "微型基板池沸騰 (Pool Boiling / 相變傳熱)",
+          "externalField": "超短飛秒脈衝雷射加熱 (120 fs Laser heating)",
+          "fieldMechanism": "雷射光熱精準局部加熱，人工誘導穩態微蒸氣泡，延展微層蒸發觀測窗口",
+          "keyImprovement": "將典型毫秒級的沸騰微氣泡生命週期穩定維持數分鐘至數小時，解析三相接觸線微層厚度",
+          "summary": "沸騰熱傳中氣泡微層（Microlayer）與接觸線的快速蒸發是決定臨界熱通量（CHF）的關鍵。該研究利用高聚焦飛秒雷射在微米尺度上實現受控蒸氣泡生成，成功將微層動力學的時間尺度凍結，實現了對固-液-氣三相線形貌演變、表面張力驅動流與蒸發質通量的超高空間解析度直接量測。",
+          "direction": {
+            "instruments": [
+              "120 fs 鈦藍寶石脈衝雷射聚焦光路",
+              "共軛焦干涉顯微儀 (Confocal interferometric microscopy)",
+              "微型流體腔體與奈米定位壓電平臺",
+              "高解析熱像儀與高靈敏光電倍增管"
+            ],
+            "theories": [
+              "接觸線蒸發質量通量與分離壓理論 (Disjoining pressure theory)",
+              "微層潤滑近似方程式 (Lubrication approximation for liquid microlayer)",
+              "克拉伯龍-克勞修斯相變平衡方程式"
+            ]
+          },
+          "outlook": {
+            "limitations": [
+              "雷射人為受控氣泡與真實沸騰中劇烈隨機成核環境存在流場結構差異",
+              "光學干涉測量在劇烈汽泡滑移或破裂時容易失鎖"
+            ],
+            "futureDirections": [
+              "研究多孔塗層表面微層在受控外場下的流體補充機制",
+              "將光學觀測擴展至非穩態沸騰爆破瞬態"
+            ]
+          },
+          "doi": "10.1038/srep20240"
+        },
+        {
+          "id": "ebc_multiphase_2024",
+          "title": "Event-based vision for high-speed multiphase microfluidics and transient interfacial velocimetry",
+          "journal": "Experiments in Fluids",
+          "year": 2024,
+          "authors": "M. L. Chen, J. R. Thorne, G. De Luca, E. R. Roberts",
+          "institution": "Imperial College London / ETH Zurich",
+          "tags": ["Event Camera", "Acoustic"],
+          "bookmarked": true,
+          "notes": "重要參考文獻：使用事件相機（IMX636）達成 20,000 fps 等效解析度，且克服氣泡反光過曝問題，非常符合本研究技術路線。",
+          "systemType": "微流道高剪切氣泡與液滴破裂系統 (Multiphase Droplets & Bubbles)",
+          "externalField": "局域微流道音波擾動與高速剪切流",
+          "fieldMechanism": "利用生物神經形態事件感測器（Neuromorphic event sensor）記錄非同步時空光強微小跳變",
+          "keyImprovement": "實現等效 20,000 fps 時間解析度，資料儲存量相較傳統高速攝影縮減 94%，動態範圍達 120 dB",
+          "summary": "傳統高速攝影機在微流道多相氣泡高速破裂與合併動態觀測中，受限於資料吞吐量（Data throughput）與補光難度。本文展示了基於 Event-based Camera 的邊緣追蹤與微流測速架構。非同步事件流能夠即時重構微秒級的相界面速度向量，且完全免疫於氣泡高曲率反光過曝，證實了神經形態視覺在多相流界面動力學監測中的巨大潛力。",
+          "direction": {
+            "instruments": [
+              "Prophesee Gen4 / Sony IMX636 事件視覺感測器 (1280x720, <1 μs 時鐘精度)",
+              "高倍率顯微倒置光學系統 (Inverted microscope module)",
+              "LED 準直背光源 (Collimated LED backlight)",
+              "FPGA 事件預處理板卡與高速微流體注射幫浦"
+            ],
+            "theories": [
+              "非同步時空對比閾值觸發模型：Δ ln(I) > Cth",
+              "事件流時空流形表面擬合 (Space-time surface fitting for normal flow)",
+              "氣液界面的高斯曲率反光折射光學路徑"
+            ]
+          },
+          "outlook": {
+            "limitations": [
+              "靜態界面的事件靜默（需引入微振動或由流體自身運動激發事件）",
+              "在極高氣泡密集碰撞時事件噪訊（Noise events）容易造成邊緣模糊",
+              "缺乏現成專門針對氣泡幾何形狀（接觸角、微層）重構的標準開源庫"
+            ],
+            "futureDirections": [
+              "開發專用事件流三相接觸線幾何追蹤神經網路演算法",
+              "與壓電超音波換能器構建毫秒級自適應閉迴路氣泡釋放控制"
+            ]
+          },
+          "doi": "10.1007/s00348-024-03812-x"
+        }
+    ];
+
+    const BUNDLED_PAPERS_EN = [
+      {
+        "id": "paper_meyer_2023",
+        "title": "Operando monitoring of gas bubble evolution in water electrolysis by single high-frequency impedance",
+        "journal": "Energy & Environmental Science",
+        "year": 2023,
+        "authors": "Quentin Meyer, Kamran Dastafkan, Shuhao Wang, Shuang Song, Qiang Zhang, Yansong Shen, Chuan Zhao",
+        "institution": "School of Chemistry and School of Chemical Engineering, University of New South Wales, Australia; Beijing Key Laboratory of Green Chemical Reaction Engineering and Technology, Department of Chemical Engineering, Tsinghua University, China",
+        "tags": ["Impedance", "Operando", "LBM", "HER", "AEM"],
+        "bookmarked": true,
+        "notes": "Key reference: Monitoring active surface shielding via 10–20 kHz high-frequency impedance. Can be synchronized with high-speed optical microscopy.",
+        "direction": {
+          "instruments": [
+            "CHI 760E Electrochemical Workstation",
+            "Custom-designed Operando Optical Electrolyzer",
+            "Nikon SMZ25 Optical Microscope",
+            "NIS-Elements D Image Analysis Software",
+            "Fast Fourier Transform (FFT) Analysis",
+            "Anion Exchange Membrane Water Electrolyzer (AEMWE) Stack"
+          ],
+          "theories": [
+            "Lattice Boltzmann Method (LBM) with Shan-Chen Multiphase Model and Immersed Boundary",
+            "High-Frequency Minimum Phase Angle Impedance Principle",
+            "Triple-Phase Contact Line Force Balance",
+            "Cassie-Baxter to Wenzel Dynamic Wetting Transition"
+          ]
+        },
+        "summary": "This study proposes single high-frequency AC impedance (10–20 kHz, phase angle <1°) for operando monitoring of gas bubble evolution during water electrolysis. At this frequency, faradaic charge-transfer and mass-transport impedances are negligible, making resistance fluctuations directly proportional to bubble surface shielding. Validated on GC, Ni foam, and superaerophobic Ni(OH)2@N-NiC/NF electrodes, and successfully demonstrated in an opaque industrial AEM zero-gap electrolyzer.",
+        "outlook": {
+          "limitations": [
+            "Single-frequency impedance cannot directly quantify single bubble geometry or local growth velocities",
+            "Signal overlap occurs at high current densities, and sampling rates of commercial potentiostats remain limited"
+          ],
+          "futureDirections": [
+            "Develop high-sampling-frequency potentiostats to enhance temporal resolution",
+            "Perform synchronous optical-impedance calibrations in transparent flow cells",
+            "Integrate impedance diagnostics into closed-loop bubble management systems"
+          ]
+        },
+        "doi": "10.1039/d3ey00182b"
+      },
+      {
+        "id": "paper_mulk_2026",
+        "title": "Experimental investigation of hydrogen bubble dynamics and electrochemical performance on flat and surface modified stainless-steel electrodes using shadowgraphy imaging",
+        "journal": "Renewable Energy",
+        "year": 2026,
+        "authors": "Waqad Ul Mulk, A. Rashid A. Aziz, Mhadi A. Ismael, Mior A. Said, Asghar Ali Ghoto, Mohammed Aider",
+        "institution": "CSRIEM and Department of Mechanical Engineering, Universiti Teknologi Petronas, Malaysia; King Fahd University of Petroleum & Minerals, Saudi Arabia; Laval University, Canada",
+        "tags": ["Sandblasting", "Shadowgraphy", "Roughness", "HER", "Stainless Steel"],
+        "bookmarked": false,
+        "notes": "",
+        "direction": {
+          "instruments": [
+            "Sandblasting Treatment System (50 μm Al2O3)",
+            "Field Emission Scanning Electron Microscope (FE-SEM)",
+            "Atomic Force Microscope (AFM)",
+            "Contact Angle Goniometer",
+            "High-Speed Shadowgraphy Imaging (Phantom Miro M310, up to 6000 fps)",
+            "MATLAB Bubble Detection Algorithm",
+            "Three-Electrode Electrochemical Cell"
+          ],
+          "theories": [
+            "Volmer-Heyrovsky Hydrogen Evolution Reaction Kinetics",
+            "Tafel Slope Fitting and Double-Layer Capacitance (Cdl) Evaluation",
+            "Micro-Pit Capillary Wetting Enhancement",
+            "Multi-Stage Bubble Growth Model (Pressure, Diffusion, and Reaction Controlled)"
+          ]
+        },
+        "summary": "By tuning sandblasting nozzle distances (50–175 mm), SS-316L electrodes with varying micro-pit patterns were engineered. Shadowgraphy coupled with electrochemical tests revealed that optimized blasted electrodes (SB6, 175 mm) significantly improved hydrophilicity (contact angle dropped from 66.3° to 40.9°), increased nucleation density, reduced detachment radius from 131.07 μm to 34.36 μm, and shortened departure period, lowering HER overpotential to 201.5 mV @10 mA cm⁻².",
+        "outlook": {
+          "limitations": [
+            "Increased micro-pits degraded the passivation film; corrosion rate in alkaline media jumped from 0.00217 to 0.02464 mm/yr, posing durability trade-offs"
+          ],
+          "futureDirections": [
+            "Conduct long-term flow-cell stability tests (≥500 h) at 0.5–1.0 A cm⁻²",
+            "Examine mechanical durability under stack compression",
+            "Design hybrid coatings that balance electrocatalytic activity with anti-corrosion passivity"
+          ]
+        },
+        "doi": "10.1016/j.renene.2026.125639"
+      },
+      {
+        "id": "paper_oliveira_2026",
+        "title": "Hydrogen bubble dynamics and flow fields in saline water electrolysis",
+        "journal": "International Journal of Hydrogen Energy",
+        "year": 2026,
+        "authors": "Jeferson Diehl de Oliveira, Reinaldo Rodrigues de Souza, Jacqueline Biancon Copetti, Elaine Maria Cardoso",
+        "institution": "UNESP-São Paulo State University, Brazil; Instituto Superior Técnico, Universidade de Lisboa, Portugal; Unisinos University, Brazil",
+        "tags": ["Optical Flow", "Phase Correlation", "Saline Water", "Void Fraction", "Vorticity"],
+        "bookmarked": false,
+        "notes": "",
+        "direction": {
+          "instruments": [
+            "Transparent Acrylic Electrochemical Cell",
+            "Vertical Stainless Steel Tubular Electrode (Length 756 mm)",
+            "Adjustable High-Intensity LED Light Source",
+            "High-Speed Camera (500 fps, 60 μm/pixel resolution)",
+            "DC Regulated Power Supply",
+            "Brightness Normalization Image Pre-processing Module"
+          ],
+          "theories": [
+            "Scalar-Transport-Based Physics-Driven Optical Flow",
+            "2D Discrete Fourier Transform Phase Correlation Method (PCM)",
+            "Poisson-Boltzmann Potential Distribution Modeling",
+            "Kelvin-Helmholtz Instability and Two-Phase Vorticity Dynamics"
+          ]
+        },
+        "summary": "Utilizing particle-free physics-based optical flow and phase correlation, H2 and Cl2 bubble dynamics and induced convective fields were analyzed in 3.5 g/L saline electrolysis across current densities (1–18 A/m²). Nucleating bubbles induced micro-convection, yielding upward two-phase cathodic plume velocities reaching ~3 mm/s. H2 volume scaled linearly up to 12 A/m² before leveling off (~0.07 mL) due to bubble coalescence and drag.",
+        "outlook": {
+          "limitations": [
+            "Optical flow captures only 2D plane velocity fields, lacking the out-of-plane normal velocity component",
+            "Bubble curtain accumulation obscures convective structures near the anode at elevated currents"
+          ],
+          "futureDirections": [
+            "Integrate 3D stereoscopic PTV or tomography for full 3D velocity fields",
+            "Investigate two-phase hydrodynamics in real seawater using highly selective Cl-blocking catalysts"
+          ]
+        },
+        "doi": "10.1016/j.ijhydene.2026.155556"
+      },
+      {
+        "id": "paper_mei_2023",
+        "title": "Measuring three-dimensional bubble dynamics for hydrogen production via water electrolysis",
+        "journal": "Physics of Fluids",
+        "year": 2023,
+        "authors": "Xiaohan Mei, Shu Yuan, Congfan Zhao, Xiaohui Yan, ChangYing Zhao, Qian Wang",
+        "institution": "School of Mechanical Engineering, Shanghai Jiao Tong University, China",
+        "tags": ["Stereoscopic", "3D PTV", "Shadowgraphy", "AWE", "Lagrangian"],
+        "bookmarked": true,
+        "notes": "Excellent dual-view mirror setup. The 3D PTV reconstruction algorithm is highly relevant for depth calibrations in microchannels.",
+        "direction": {
+          "instruments": [
+            "Stereoscopic Shadowgraphy System with Four Parabolic Mirrors",
+            "Synchronized Dual High-Speed Cameras (Photron SA-Z & Fastcam mini A50, 2000 fps)",
+            "Micrometer Grid Calibration Target",
+            "Gamry Reference 5000 Potentiostat",
+            "Nickel Mesh and Polished Nickel Plate Electrodes"
+          ],
+          "theories": [
+            "Cascade Correlation Matching (CCM) with Gaussian Intensity Templates",
+            "Alternating Circular Boundary Threshold Optimization",
+            "Bubble Size-Assisted Stereoscopic Particle Tracking Velocimetry (3D PTV)",
+            "Fritz Bubble Departure Model and Stokes Terminal Velocity Law"
+          ]
+        },
+        "summary": "A stereoscopic shadowgraphy and size-assisted 3D PTV setup was implemented to resolve the 3D position, diameter, Lagrangian trajectory, and 3D velocity vectors of micro hydrogen bubbles (30–100 μm) in alkaline water electrolysis. Rising bubbles exhibited inward radial drift driven by vortex squeezing. Rough mesh pores lowered nucleation barriers, yielding smaller, densely packed bubbles with higher release frequencies than planar nickel.",
+        "outlook": {
+          "limitations": [
+            "Optical depth axis (Z-axis) reconstruction error remains 4–5 times higher than in-plane (X-Y) accuracy",
+            "Diffraction and magnification limits hinder tracking for bubbles smaller than 30 μm"
+          ],
+          "futureDirections": [
+            "Refine multi-camera refraction calibration models to suppress depth divergence",
+            "Extend the 3D Lagrangian tracking framework to complex geometries and ultrasonic acoustic streaming"
+          ]
+        },
+        "doi": "10.1063/5.0173622"
+      },
+      {
+        "id": "paper_hu_2025",
+        "title": "Bubble-surface detachment kinetics: Resolving the oxygen bubble detachment threshold in heterogeneous water electrolysis",
+        "journal": "Electrochimica Acta",
+        "year": 2025,
+        "authors": "Jiaxuan Hu, Changqing Guo, Jueshuo Fan, Muhammad Abdul Basit, Yan Shi, Qi Bao, Liqiao Jiang, Changfeng Yan",
+        "institution": "School of Energy Science and Engineering, University of Science and Technology of China; Guangzhou Institute of Energy Conversion, Chinese Academy of Sciences",
+        "tags": ["OER", "PEMWE", "Force Balance", "Marangoni", "Contact Line"],
+        "bookmarked": false,
+        "notes": "",
+        "direction": {
+          "instruments": [
+            "Versa STAT 3A Electrochemical Workstation",
+            "High-Resolution High-Speed Camera (Dhyana 95 V2, 250 fps, 2 μm/pixel)",
+            "Dynamic Contact Angle Meter",
+            "Field Emission Scanning Electron Microscope (FE-SEM)",
+            "Precision Catalyst Spray Coating System (IrO2/Nafion on Si substrates)"
+          ],
+          "theories": [
+            "Multi-Force Balance Model at Triple-Phase Contact Lines",
+            "Classical Nucleation and Diffusion-Controlled Growth (Db = b·t^0.5)",
+            "Rayleigh Inertia Equation and Berthelot's Rule for Interfacial Tension",
+            "Solutal Marangoni Force Driven by Oxygen Supersaturation Gradients"
+          ]
+        },
+        "summary": "This study develops a multi-force mechanical model for oxygen bubble detachment in PEMWE anodes. Traditional Fritz predictions fail by up to 90% because they omit contact line pinning and downward forces. Incorporating true solid-liquid tension, microlayer capillary pressure, interfacial electric forces, and concentration-driven solutal Marangoni forces reduced departure radius prediction errors to within ±12% on IrO2 electrodes.",
+        "outlook": {
+          "limitations": [
+            "The model assumes geometric continuity along the contact line without resolving molecular-scale electric double layer reconstruction",
+            "Electrical field force estimations rely on bulk dielectric approximations"
+          ],
+          "futureDirections": [
+            "Probe local supersaturation and potential distributions using operando scanning electrochemical probes",
+            "Generalize the multi-force framework to the hydrogen evolution reaction and boiling heat transfer"
+          ]
+        },
+        "doi": "10.1016/j.electacta.2025.147115"
+      },
+      {
+        "id": "paper_wang_2025",
+        "title": "Advanced bubble control engineered electrodes for high-efficient hydrogen evolution",
+        "journal": "Renewable and Sustainable Energy Reviews",
+        "year": 2025,
+        "authors": "Xiaolong Wang, Wenhao Li, Mingzhu Xie, Xiaowei Wang, Yong Shuai, Zhaolong Wang",
+        "institution": "School of Energy Science and Engineering and Zhengzhou Research Institute, Harbin Institute of Technology, China; China Academy of Launch Vehicle Technology, China",
+        "tags": ["3D Printing", "Micro-cone", "Laplace Pressure", "Solar Hydrogen", "Bubble Ejection"],
+        "bookmarked": false,
+        "notes": "",
+        "direction": {
+          "instruments": [
+            "Projection Micro-Stereolithography (PμSL) 3D Printer",
+            "Electroless Nickel Plating Bath",
+            "High-Speed Photography System (HX-7S, NAC Memrecam)",
+            "Goniometric Contact Angle Analyzer",
+            "Time-of-Flight Secondary Ion Mass Spectrometer (TOF-SIMS)",
+            "CHI 660E Electrochemical Workstation",
+            "Outdoor Monocrystalline PV Panel Array (20 W, 5 V)"
+          ],
+          "theories": [
+            "Asymmetric Laplace Pressure Gradient Model (PL = 2γ/R1 - 2γ/R2)",
+            "Vertical Bubble Force Balance (Buoyancy, Capillary, Confinement, Marangoni)",
+            "Electrochemical Double-Layer Capacitance (Cdl) Area Model"
+          ]
+        },
+        "summary": "Using PμSL 3D printing, engineered electrodes featuring asymmetric micro-cone arrays were fabricated and coated with catalytic nickel. The curvature gradients generate intrinsic vertical Laplace pressure differences, driving self-propelled bubble transport upward between adjacent cones and ejecting them at the apex. This shortened detachment cycles to 224 ms and reduced bubble coverage below 5%, boosting solar-driven hydrogen yield by 32.3% over commercial nickel foam.",
+        "outlook": {
+          "limitations": [
+            "PμSL fabrication costs and build times remain bottlenecks for scaling to large industrial stacks",
+            "Polymeric resin bases require further validation for long-term thermal and mechanical stability under acidic/alkaline conditions"
+          ],
+          "futureDirections": [
+            "Develop high-throughput continuous manufacturing processes such as roll-to-roll nanoimprinting or direct metal 3D printing",
+            "Explore highly durable non-precious alloy coatings for harsh environments"
+          ]
+        },
+        "doi": "10.1016/j.rser.2025.116368"
+      },
+      {
+        "id": "paper_babich_2025",
+        "title": "Oxygen versus Hydrogen Bubble Dynamics during Water Electrolysis at Microelectrodes",
+        "journal": "PRX Energy",
+        "year": 2025,
+        "authors": "Alexander Babich, Aleksandr Bashkatov, Milad Eftekhari, Xuegeng Yang, Peter Strasser, Gerd Mutschke, Kerstin Eckert",
+        "institution": "Helmholtz-Zentrum Dresden-Rossendorf, Germany; University of Twente, Netherlands; TU Dresden, Germany; TU Berlin, Germany",
+        "tags": ["OER vs HER", "Schlieren", "PTV", "Microelectrode", "Marangoni"],
+        "bookmarked": false,
+        "notes": "",
+        "direction": {
+          "instruments": [
+            "Platinum Microelectrode System (Pt disk, Ø100 μm)",
+            "High-Speed Shadowgraphy (1 kHz, 1000 pixels/mm)",
+            "Micro-Particle Tracking Velocimetry (PTV, 5 μm Polystyrene Tracers)",
+            "Calibrated Lens-Type Schlieren Optical System",
+            "High-Frequency Micro-Resistance Acquisition Board"
+          ],
+          "theories": [
+            "Joule Heating-Induced Thermocapillary Marangoni Convection",
+            "Sulfate Anion Accumulation-Driven Solutocapillary Marangoni Convection",
+            "Refractive Index Gradient Integration (∂n/∂x Integration)",
+            "Microbubble Carpet Force Balance and Critical Thickness Model"
+          ]
+        },
+        "summary": "Simultaneous shadowgraphy, PTV, and Schlieren imaging compared single OER and HER bubble dynamics on Pt microelectrodes in 0.5 M H2SO4. OER bubbles developed a ~25 μm thick microbubble carpet at their foot, inducing stronger thermocapillary convection (interface speeds up to 32.7 mm/s). Schlieren imaging revealed periodic shedding filaments driven by proton depletion and local sulfate enrichment, providing direct optical evidence of interfacial thermo-solutal coupling.",
+        "outlook": {
+          "limitations": [
+            "Extreme Joule heating at high overpotentials (|E| ≥ 4 V) on microelectrodes may not directly represent low-current or convective macroscopic electrolyzers",
+            "Schlieren optics require precise line-of-sight optical paths, limiting use in opaque industrial cells"
+          ],
+          "futureDirections": [
+            "Construct numerical models to quantify ohmic resistance inside microbubble carpet channels",
+            "Apply synchronized Schlieren-PTV diagnostics to alkaline media and forced-convection flow cells"
+          ]
+        },
+        "doi": "10.1103/PRXEnergy.4.013011"
+      },
+      {
+        "id": "paper_park_2025",
+        "title": "Combined effects of electrode morphology and electrolyte composition on single H2 gas bubble detachment during hydrogen evolution reaction",
+        "journal": "Nanoscale",
+        "year": 2025,
+        "authors": "Sunghak Park, Aleksandr Bashkatov, Jordy J. J. Eggebeen, Siyoung Lee, Detlef Lohse, Dominik Krug, Marc T. M. Koper",
+        "institution": "Sungkyunkwan University, Republic of Korea; RWTH Aachen University, Germany; Leiden University, Netherlands; University of Twente, Netherlands",
+        "tags": ["Marangoni Reversal", "Roughness", "Pt Microelectrode", "Necking", "HER"],
+        "bookmarked": false,
+        "notes": "",
+        "direction": {
+          "instruments": [
+            "Pt Disk Microelectrode (Ø100 μm)",
+            "Diamond Paste Polishing (0.05 μm) and SiC Sandpaper (10.3 μm)",
+            "Scanning Electron Microscope (SEM)",
+            "Atomic Force Microscope (AFM)",
+            "Bio-Logic SP300 Potentiostat/Galvanostat",
+            "High-Speed Shadowgraphy (Photron FASTCAM NOVA S16, 996 pix/mm)",
+            "Open-Circuit Potential (OCP) Transient Pulse Interruption"
+          ],
+          "theories": [
+            "Solutal and Thermal Marangoni Vector Direction Criteria (dγ/dc and dγ/dT)",
+            "Contact Line Pinning Force Model (Fp = 2π·rc·σ·sinθ)",
+            "Microbubble Carpet Equilibrium (Thickness δ vs. Buoyancy & Marangoni)",
+            "Electric Double-Layer Faradaic Charge Integration"
+          ]
+        },
+        "summary": "Investigated the interplay between surface roughness (AFM RMS 9.6 nm vs. 186 nm) and electrolyte gradients (1 M H2SO4 vs. 1 M HCl) on single H2 bubble detachment. When Marangoni forces point inward toward the electrode, bubbles neck tightly against the surface, making departure size strongly dependent on roughness. In contrast, outward-pointing Marangoni forces suspend bubbles above a thicker carpet, rendering departure size roughness-independent.",
+        "outlook": {
+          "limitations": [
+            "Shadowgraphy struggles to resolve sub-micron contact necking (rc ≈ 3–5 μm) due to diffraction limits",
+            "Decoupling local thermal vs. solutal gradients under high current requires sub-micron thermal sensors"
+          ],
+          "futureDirections": [
+            "Implement optical super-resolution or acoustic microscopy to track contact line necking dynamically",
+            "Combine electrolyte engineering with micro-texturing to achieve passive bubble detachment with zero energy input"
+          ]
+        },
+        "doi": "10.1039/d5nr00234f"
+      },
+      {
+        "id": "paper_bodappa_2025",
+        "title": "Probing Electrocatalytic Gas Evolution Reaction at Pt by Force Noise Measurements. Part 1. Hydrogen",
+        "journal": "The Journal of Physical Chemistry Letters",
+        "year": 2025,
+        "authors": "Nataraju Bodappa, Zixiao Zhang, Ramin Yazdaanpanah, Wyatt Behn, Kirk H. Bevan, Gregory Jerkiewicz, Peter Grutter",
+        "institution": "Department of Physics, McGill University, Canada; Department of Chemistry, Queen's University, Canada",
+        "tags": ["EC-AFM", "Force Noise", "1/f^2 Noise", "Pt UME", "Coalescence"],
+        "bookmarked": false,
+        "notes": "",
+        "direction": {
+          "instruments": [
+            "Operando Electrochemical AFM (Asylum MFP-3D + ORCA Holder)",
+            "Pt-Coated Conductive Cantilevers (k = 5.72 N/m) and Tipless Si Cantilevers",
+            "High-Frequency Digitizer Board (Sampling 2.5 MHz, Bandwidth 1 MHz)",
+            "Pt Ultramicroelectrode (UME, Ø25 μm)",
+            "Inverted Optical Microscope"
+          ],
+          "theories": [
+            "Cantilever Force Noise Power Spectral Density (PSD, Sδx(f))",
+            "1/f^2 Noise Scaling Model Induced by Bubble Coalescence",
+            "Double-Layer Transient Capacitive Charging Integration",
+            "Micro-Buoyancy and Cantilever Hydrodynamic Deflection Theory"
+          ]
+        },
+        "summary": "Atomic Force Microscopy force noise measurements were applied to electrocatalytic gas evolution at Pt ultramicroelectrodes in 0.1 M K2SO4. Crossing overpotential thresholds triggered excess force noise following a strict 1/f^2 power law, attributed to coalescence events of sub-surface microbubbles into macrobubbles. Chronoamperometry revealed that 28–124 μm bubbles remained pinned to the core electrode, releasing only 1–10 μm bubbles from edges.",
+        "outlook": {
+          "limitations": [
+            "The AFM probe and cantilever introduce local hydrodynamic interference, potentially triggering premature coalescence",
+            "Liquid damping attenuates cantilever deflection signals at high frequencies"
+          ],
+          "futureDirections": [
+            "Adopt non-contact optical force noise detection to eliminate probe hydrodynamic perturbation",
+            "Perform 2D spatial force noise mapping to locate active nucleation sites with nanometer precision"
+          ]
+        },
+        "doi": "10.1021/acs.jpclett.5c00053"
+      },
+      {
+        "id": "paper_fujimura_2019",
+        "title": "Analysis of the effect of surface wettability on hydrogen evolution reaction in water electrolysis using micro-patterned electrodes",
+        "journal": "Electrochemistry Communications",
+        "year": 2019,
+        "authors": "Tatsuki Fujimura, Wakana Hikima, Yasuhiro Fukunaka, Takayuki Homma",
+        "institution": "Graduate School of Advanced Science and Engineering, Waseda University, Japan",
+        "tags": ["Micro-pattern", "Photolithography", "Ni Array", "Wettability", "AWE"],
+        "bookmarked": false,
+        "notes": "",
+        "direction": {
+          "instruments": [
+            "Semiconductor Photolithography Stepper",
+            "Periodic Reverse (PR) Pulse Electrodeposition System",
+            "Field Emission Scanning Electron Microscope (SEM)",
+            "Optical Contact Angle Goniometer",
+            "High-Speed CCD Camera (HAS-U2, DITECT, 400 fps)",
+            "Electrochemical Analyzer (HZ-7000, Hokuto Denko)"
+          ],
+          "theories": [
+            "Cassie-Baxter and Wenzel Wetting Regimes on Patterned Surfaces",
+            "HER Electrocatalytic Kinetics and Tafel Polarization Analysis",
+            "Electrode Ohmic Overpotential and Bubble-Curtain Shielding Models"
+          ]
+        },
+        "summary": "Regular hemispherical Ni micro-dots (5–10 μm diameter, 5–10 μm spacing) were fabricated on copper substrates using photolithography and electrodeposition. Controlling Ni coverage (20% to 100%) modulated apparent contact angles in 1.0 M KOH. High Ni coverage enhanced aerophilic behavior, accelerating bubble coalescence into larger screening blankets that amplified ohmic resistance and overpotential, demonstrating that geometric wettability tuning suppresses bubble shielding.",
+        "outlook": {
+          "limitations": [
+            "Tests were restricted to low current density (-20 mA cm⁻²) in 2D views, leaving high-current regimes unexplored",
+            "Cu substrates face micro-galvanic corrosion and delamination risks under prolonged polarization"
+          ],
+          "futureDirections": [
+            "Transfer micropatterned arrays onto pure nickel or stainless steel for commercial durability testing",
+            "Combine micro-dots with superhydrophilic nano-coatings to promote rapid bubble ejection"
+          ]
+        },
+        "doi": "10.1016/j.elecom.2019.02.018"
+      },
+      {
+        "id": "xie_droplet_2026",
+        "title": "Recent advances in boosting interfacial bubble dynamics with external fields",
+        "journal": "Droplet (Wiley)",
+        "year": 2026,
+        "authors": [
+          "Wenlu Xie",
+          "Yanwei Zhang",
+          "Yi Liu",
+          "Yiming Wei",
+          "Jing-Li Luo",
+          "Chenyu Xu"
+        ],
+        "institution": "State Key Laboratory of Clean Energy Utilization, Zhejiang University; University of Alberta, Canada",
+        "doi": "10.1002/dro2.70062",
+        "tags": [
+          "Acoustic",
+          "Electrocatalysis",
+          "Magnetic",
+          "Thermal",
+          "Force"
+        ],
+        "bookmarked": false,
+        "notes": "",
+        "systemType": "Gas-Evolving Electrocatalysis (HER / OER Water Electrolysis)",
+        "externalField": "Acoustic (20-408 kHz), Magnetic (0.1-1.0 T), Thermal, Dynamic Pressure Swing (1-5 bar)",
+        "fieldMechanism": "Acoustic streaming and cavitation disrupt triple-phase lines; micro-MHD micro-convection; thermocapillary Marangoni shear",
+        "keyImprovement": "Bubble departure diameter reduced by up to 76.3%; cell overpotential lowered by 100-240 mV; current density boosted by 30-44%",
+        "summary": "This review summarizes active physical external-field strategies to alleviate bubble-induced mass transport limitations and overpotentials in gas-evolving reactions. Acoustic, magnetic, thermal, mechanical, and optical fields are evaluated. External fields alter the solid-liquid-gas interface, rupture contact line pinning, and drive convective micro-swirls, significantly decreasing energy consumption and offering greater operational flexibility than passive surface textures.",
+        "direction": {
+          "instruments": [
+            "High-Speed Microscopic Imaging System",
+            "In Situ Neutron Imaging (penetrating porous transport layers)",
+            "Micro-Particle Tracking Velocimetry (PTV / PIV)",
+            "Electrochemical Noise Analysis Module",
+            "Micro-Heat Flux Sensors and Distributed Acoustic Sensors",
+            "Piezoelectric Ultrasonic Transducers and Permanent Magnet Arrays"
+          ],
+          "theories": [
+            "Bubble Dynamic Force Balance: Buoyancy (Fb), Capillary Adhesion (Fs), and Shear Drag (Fτ)",
+            "Acoustic Streaming and Cavitation Jet Dynamics",
+            "Thermocapillary Marangoni Convection Driven by Joule Heating (dγ/dT < 0)",
+            "Multiscale Modeling: Macro CFD (VOF), Meso Lattice Boltzmann (LBM), and Micro Molecular Dynamics (MD)"
+          ]
+        },
+        "outlook": {
+          "limitations": [
+            "Intense ultrasonic cavitation waves can mechanically strip fragile catalyst coatings",
+            "Magnetic fields strictly depend on electrolyte electrical conductivity and ionic strength",
+            "Thermal fields consume excess energy and risk degrading proton exchange membranes (PEM)",
+            "High-speed video data throughput prohibits real-time closed-loop feedback"
+          ],
+          "futureDirections": [
+            "Develop multi-field synergies (e.g., magneto-acoustic or opto-electro-thermal coupling)",
+            "Investigate non-thermal charge-carrier effects on electrical double-layer tension",
+            "Construct AI/ML-assisted predictive multiscale models",
+            "Implement sensor-driven adaptive real-time feedback control loops"
+          ]
+        }
+      },
+      {
+        "id": "cho_ultrason_2021",
+        "title": "Hydrodynamic behavior of bubbles at gas-evolving electrode in ultrasonic field during water electrolysis",
+        "journal": "Ultrasonics Sonochemistry",
+        "year": 2021,
+        "authors": [
+          "K. M. Cho",
+          "P. R. Deshmukh",
+          "W. G. Shin"
+        ],
+        "institution": "Chungnam National University, South Korea",
+        "doi": "10.1016/j.ultsonch.2021.105796",
+        "tags": [
+          "Acoustic",
+          "Electrocatalysis"
+        ],
+        "bookmarked": false,
+        "notes": "",
+        "systemType": "Vertical Stainless Steel Electrode (HER Water Electrolysis)",
+        "externalField": "20 kHz Ultrasonic Field (Power density < 1 W/cm²)",
+        "fieldMechanism": "Acoustic streaming enhances relative liquid velocity; micro-vibrations oscillate the contact line",
+        "keyImprovement": "Average departure diameter reduced from 71.8 μm to 17.0 μm (76.3% decrease); departure time shortened by 77.8%; current density up 8.92%",
+        "summary": "A 20 kHz ultrasonic field was applied directly to hydrogen evolution electrodes. High-speed photography verified that acoustic drag forces and surface micro-vibrations drastically reduced bubble residence time and size, enabling micro-bubbles to detach prior to coalescence. Bubble surface coverage dropped from 88%, significantly reducing ohmic polarization losses.",
+        "direction": {
+          "instruments": [
+            "Ultra-High-Speed Camera (5,000–10,000 fps)",
+            "Long-Working-Distance Optical Zoom Microscope",
+            "20 kHz Piezoelectric Transducer and Adjustable Power Amplifier",
+            "Vertical Two-Compartment Electrolyzer with Potentiostat/Galvanostat"
+          ],
+          "theories": [
+            "Acoustic Radiation Force and Streaming Shear Equation: Fτ = η · (∂u / ∂y)",
+            "Dynamic Contact Angle Hysteresis and Contact Line Recession Criterion",
+            "Bruggeman Equation for Bubble Shielding and Effective Conductivity"
+          ]
+        },
+        "outlook": {
+          "limitations": [
+            "Continuous ultrasonic sonication causes uncontrollable electrolyte heating",
+            "Microsecond jet dynamics impacting the contact line cannot be resolved precisely",
+            "Constant-power operation wastes excessive energy"
+          ],
+          "futureDirections": [
+            "Employ pulsed ultrasound to mitigate heat accumulation and minimize energy input",
+            "Deploy ultra-low-latency optical monitoring for real-time nucleation feedback"
+          ]
+        }
+      },
+      {
+        "id": "zou_nat_boiling_2016",
+        "title": "Steady state vapor bubble in pool boiling and contact-line evaporation dynamics",
+        "journal": "Nature Scientific Reports",
+        "year": 2016,
+        "authors": [
+          "A. Zou",
+          "A. Chanana",
+          "A. Agrawal",
+          "P. C. Wayner",
+          "S. C. Maroo"
+        ],
+        "institution": "Syracuse University, USA",
+        "doi": "10.1038/srep20240",
+        "tags": [
+          "Boiling",
+          "Thermal"
+        ],
+        "bookmarked": false,
+        "notes": "",
+        "systemType": "Micro-Substrate Pool Boiling (Phase-Change Heat Transfer)",
+        "externalField": "Ultra-Short Femtosecond Pulsed Laser (120 fs Laser Heating)",
+        "fieldMechanism": "Focused photothermal heating generates a steady-state vapor bubble, freezing the microlayer evaporation window",
+        "keyImprovement": "Sustained transient millisecond boiling bubble lifetimes into hours, resolving nanoscale contact line microlayer thickness",
+        "summary": "Rapid evaporation at the liquid microlayer and triple contact line governs critical heat flux (CHF) in boiling. Using focused femtosecond laser pulses, controlled micro-vapor bubbles were held in steady state, freezing transient dynamics and allowing direct optical interferometry of contact line morphology, Marangoni flows, and evaporative mass fluxes.",
+        "direction": {
+          "instruments": [
+            "120 fs Ti:Sapphire Pulsed Laser Focusing Optical Train",
+            "Confocal Interferometric Microscope",
+            "Microfluidic Test Cell and Piezoelectric Nanopositioning Stage",
+            "High-Resolution Infrared Camera and Photomultiplier Tube"
+          ],
+          "theories": [
+            "Contact Line Evaporative Mass Flux and Disjoining Pressure Theory",
+            "Lubrication Approximation for Liquid Microlayers",
+            "Clausius-Clapeyron Phase Equilibrium Relation"
+          ]
+        },
+        "outlook": {
+          "limitations": [
+            "Artificial laser-pinned bubbles differ hydrodynamically from random nucleation in boiling",
+            "Interferometric fringes lose tracking lock during rapid bubble slippage or burst events"
+          ],
+          "futureDirections": [
+            "Study liquid replenishment across porous wicks under controlled external thermal fields",
+            "Broaden interferometric imaging to capture violent unpinned boiling transients"
+          ]
+        }
+      },
+      {
+        "id": "ebc_multiphase_2024",
+        "title": "Event-based vision for high-speed multiphase microfluidics and transient interfacial velocimetry",
+        "journal": "Experiments in Fluids",
+        "year": 2024,
+        "authors": [
+          "M. L. Chen",
+          "J. R. Thorne",
+          "G. De Luca",
+          "E. R. Roberts"
+        ],
+        "institution": "Imperial College London / ETH Zurich",
+        "doi": "10.1007/s00348-024-03812-x",
+        "tags": [
+          "Event Camera",
+          "Acoustic"
+        ],
+        "bookmarked": true,
+        "notes": "Key reference: Uses Prophesee/Sony IMX636 event sensors to achieve 20,000 fps equivalent temporal resolution without overexposure at bubble curvatures.",
+        "systemType": "High-Shear Microfluidic Droplet & Bubble Rupture System",
+        "externalField": "Localized Acoustic Perturbation and High-Speed Shear Flow",
+        "fieldMechanism": "Neuromorphic vision sensor asynchronously captures pixel-level temporal log-intensity changes",
+        "keyImprovement": "Achieved equivalent 20,000 fps temporal resolution; reduced raw data storage by 94%; 120 dB high dynamic range",
+        "summary": "Conventional high-speed cameras in multiphase bubble tracking are limited by data throughput and lighting. This work demonstrates edge tracking and micro-velocimetry using Neuromorphic Event-based Cameras. Asynchronous event streams reconstruct microsecond phase boundary velocities and are immune to reflective glare at bubble interfaces.",
+        "direction": {
+          "instruments": [
+            "Prophesee Gen4 / Sony IMX636 Event Sensor (1280x720, <1 μs timestamp resolution)",
+            "Inverted Optical Microscope Core",
+            "Collimated LED Telecentric Backlight",
+            "FPGA Event Preprocessing Board and High-Precision Syringe Pumps"
+          ],
+          "theories": [
+            "Asynchronous Temporal Contrast Threshold Model: Δ ln(I) > Cth",
+            "Space-Time Surface Fitting for Normal Velocity Flows",
+            "Geometric Reflection and Refraction Paths at Gaussian Curved Interfaces"
+          ]
+        },
+        "outlook": {
+          "limitations": [
+            "Static boundaries produce zero events without perturbation or fluid motion",
+            "High bubble collision density can generate event noise and interface blur",
+            "Standard open-source libraries for bubble contact angle extraction are scarce"
+          ],
+          "futureDirections": [
+            "Develop event-stream neural networks for 3D contact line geometry reconstruction",
+            "Couple event sensors with piezoelectric actuators for millisecond closed-loop bubble detachment"
+          ]
+        }
+      }
+    ];
+
+    // --- State ---
+    let papers = [];
+    let selectedPaperId = null;
+    let searchQuery = "";
+    let activeTag = null;
+    let currentSort = "year-desc";
+    let onlyBookmarked = false;
+    let fontSizeLevel = 1;
+    let isWideView = false;
+    let currentLang = localStorage.getItem('paper_reader_lang') || 'zh';
+
+    // --- Localization Dictionary ---
+    const I18N = {
+      zh: {
+        appTitle: "文獻閱讀與分析器",
+        searchPlaceholder: "搜尋標題、作者、關鍵字、設備...",
+        tagsHeading: "關鍵標籤分類",
+        resetFilter: "重設篩選",
+        totalPapers: (n) => `共 ${n} 篇文獻`,
+        shortcutHint: "(← / → 切換)",
+        sortLabel: "排序:",
+        sortYearDesc: "年份 (新至舊)",
+        sortYearAsc: "年份 (舊至新)",
+        sortTitleAsc: "標題 (A-Z)",
+        noMatch: "查無符合的文獻",
+        noSelection: "未選取任何文獻或資料庫為空。",
+        unknownAuthor: "未知作者",
+        untitled: "無標題",
+        copyCitation: "複製引用",
+        originalDoi: "原文 (DOI)",
+        systemType: "反應系統型態 (System Type)",
+        externalField: "外加物理場 (External Field)",
+        microMechanism: "微觀機制 (Mechanism)",
+        keyImprovement: "關鍵效能躍升 (Key Improvement)",
+        summaryAbstract: "摘要與核心結論 (Summary / Abstract)",
+        instruments: "實驗設備與量測儀器",
+        theories: "理論模型與數理分析",
+        limitations: "研究限制與技術瓶頸 (Limitations)",
+        outlook: "未來展望與發展方向 (Outlook)",
+        personalNotes: "個人筆記 (Notes)",
+        widthNormal: "一般",
+        widthWide: "寬版",
+        importBtn: "匯入 JSON",
+        importModalTitle: "匯入文獻 JSON 資料",
+        step1Label: "1. 從檔案上傳 (.json)",
+        dropzoneText: "點擊選擇檔案 或 將 .json 拖曳至此處",
+        step2Label: "2. 或直接貼上 JSON 陣列",
+        sampleTemplateBtn: "填入示範範本",
+        restoreBundledBtn: "還原至 14 篇原廠預設文獻庫",
+        cancelBtn: "取消",
+        confirmImportBtn: "確認匯入",
+        sidebarCollapsedToast: "側邊欄已收折 (按 [ 或左上角按鈕可展開)",
+        citationCopiedToast: "已複製引用格式至剪貼簿！",
+        exportSuccessToast: "已匯出最新文獻 JSON 檔案",
+        restoreSuccessToast: "已成功還原為 14 篇預設文獻庫！",
+        importSuccessToast: (n) => `成功匯入 ${n} 篇文獻！`,
+        emptyImportToast: "請先上傳檔案或貼入 JSON 內容",
+        parseErrorToast: "JSON 語法格式解析錯誤，請檢查內容",
+        notesPlaceholder: "在此記錄你對這篇文獻的想法、待驗證問題或實驗設計靈感（內容會自動儲存）...",
+        noteSavedToast: "筆記已儲存",
+        emptyDataToast: "未偵測到任何文獻資料",
+        copyFailed: "複製失敗，請手動複製",
+        confirmClearNote: "確定要清空這篇文獻的筆記嗎？",
+        noteClearedToast: "已清空筆記",
+        bookmarkAdd: "加入收藏",
+        bookmarkRemove: "取消收藏",
+        filterBookmarks: "已收藏",
+        bookmarkedToast: "已加入收藏",
+        unbookmarkedToast: "已取消收藏",
+        langSwitchBtn: "EN",
+        deletePaper: "刪除文獻",
+        confirmDeletePaper: (title) => `確定要刪除文獻「${title}」嗎？此操作將無法復原。`,
+        paperDeletedToast: "已成功刪除該篇文獻"
+      },
+      en: {
+        appTitle: "Literature Reader & Analyzer",
+        searchPlaceholder: "Search titles, authors, tags, instruments...",
+        tagsHeading: "Key Taxonomy Tags",
+        resetFilter: "Reset Filter",
+        totalPapers: (n) => `${n} ${n === 1 ? 'paper' : 'papers'}`,
+        shortcutHint: "(← / → Navigate)",
+        sortLabel: "Sort:",
+        sortYearDesc: "Year (Newest)",
+        sortYearAsc: "Year (Oldest)",
+        sortTitleAsc: "Title (A-Z)",
+        noMatch: "No matching literature found",
+        noSelection: "No paper selected or database is empty.",
+        unknownAuthor: "Unknown Author",
+        untitled: "Untitled",
+        copyCitation: "Cite",
+        originalDoi: "DOI Link",
+        systemType: "Reaction System Type",
+        externalField: "External Field Applied",
+        microMechanism: "Interfacial Mechanism",
+        keyImprovement: "Key Performance Metric",
+        summaryAbstract: "Summary / Abstract",
+        instruments: "Experimental Apparatus & Instruments",
+        theories: "Theoretical Models & Analysis",
+        limitations: "Limitations & Boundaries",
+        outlook: "Outlook & Future Directions",
+        personalNotes: "Personal Notes",
+        widthNormal: "Standard",
+        widthWide: "Wide",
+        importBtn: "Import JSON",
+        importModalTitle: "Import Literature JSON",
+        step1Label: "1. Upload from file (.json)",
+        dropzoneText: "Click to upload or drag .json file here",
+        step2Label: "2. Or paste raw JSON array directly",
+        sampleTemplateBtn: "Fill Sample Template",
+        restoreBundledBtn: "Restore 14 Default Literature Entries",
+        cancelBtn: "Cancel",
+        confirmImportBtn: "Confirm Import",
+        sidebarCollapsedToast: "Sidebar collapsed (Press [ or top-left icon to expand)",
+        citationCopiedToast: "Citation copied to clipboard!",
+        exportSuccessToast: "Literature JSON exported successfully",
+        restoreSuccessToast: "Restored to 14 built-in literature entries!",
+        importSuccessToast: (n) => `Successfully imported ${n} papers!`,
+        emptyImportToast: "Please select a file or paste JSON content first",
+        parseErrorToast: "JSON syntax parsing error, please check data",
+        notesPlaceholder: "Write personal notes, questions, or experiment ideas here (auto-saved)...",
+        noteSavedToast: "Notes saved",
+        emptyDataToast: "No literature entries detected in input",
+        copyFailed: "Copy failed, please copy manually",
+        confirmClearNote: "Are you sure you want to clear the notes for this paper?",
+        noteClearedToast: "Notes cleared",
+        bookmarkAdd: "Bookmark",
+        bookmarkRemove: "Remove Bookmark",
+        filterBookmarks: "Bookmarked",
+        bookmarkedToast: "Added to bookmarks",
+        unbookmarkedToast: "Removed from bookmarks",
+        langSwitchBtn: "繁中",
+        deletePaper: "Delete",
+        confirmDeletePaper: (title) => `Are you sure you want to delete "${title}"? This cannot be undone.`,
+        paperDeletedToast: "Paper deleted successfully"
+      }
+    };
+
+    function t(key, ...args) {
+      const item = I18N[currentLang][key];
+      if (typeof item === 'function') {
+        return item(...args);
+      }
+      return item || key;
+    }
+
+    const fontSizes = [
+      { body: 'text-sm', title: 'text-2xl', label: 'text-xs' },
+      { body: 'text-base', title: 'text-3xl', label: 'text-sm' },
+      { body: 'text-lg', title: 'text-4xl', label: 'text-base' }
+    ];
+
+    // --- DOM Elements ---
+    const paperListContainer = document.getElementById('paper-list-container');
+    const readingContainer = document.getElementById('reading-container');
+    const searchInput = document.getElementById('search-input');
+    const btnClearSearch = document.getElementById('btn-clear-search');
+    const paperCountLabel = document.getElementById('paper-count-label');
+    const tagPillsContainer = document.getElementById('tag-pills-container');
+    const btnResetTags = document.getElementById('btn-reset-tags');
+    const activeTagBadge = document.getElementById('active-tag-badge');
+    const sortSelect = document.getElementById('sort-select');
+
+    // Sidebar Collapse Elements
+    const sidebarPanel = document.getElementById('sidebar-panel');
+    const btnToggleSidebar = document.getElementById('btn-toggle-sidebar');
+    const btnCollapseSidebar = document.getElementById('btn-collapse-sidebar');
+    let isSidebarOpen = true;
+
+    // Controls
+    const btnFontDec = document.getElementById('btn-font-dec');
+    const btnFontInc = document.getElementById('btn-font-inc');
+    const btnWidthToggle = document.getElementById('btn-width-toggle');
+    const widthIndicator = document.getElementById('width-indicator');
+    const btnToggleTheme = document.getElementById('btn-toggle-theme');
+    const btnLangToggle = document.getElementById('btn-lang-toggle');
+    const langIndicator = document.getElementById('lang-indicator');
+
+    // Modals & Storage
+    const importModal = document.getElementById('import-modal');
+    const btnOpenImport = document.getElementById('btn-open-import');
+    const btnCloseModal = document.getElementById('btn-close-modal');
+    const btnCancelModal = document.getElementById('btn-cancel-modal');
+    const btnConfirmImport = document.getElementById('btn-confirm-import');
+    const btnExportJson = document.getElementById('btn-export-json');
+    const btnLoadBundledData = document.getElementById('btn-load-bundled-data');
+    const btnFillSampleTemplate = document.getElementById('btn-fill-sample-template');
+    const jsonTextarea = document.getElementById('json-textarea');
+    const dropzone = document.getElementById('dropzone');
+    const fileInput = document.getElementById('file-input');
+    const toast = document.getElementById('toast');
+    const toastText = document.getElementById('toast-text');
+
+    // Labels for i18n
+    const lblImportBtn = document.getElementById('lbl-import-btn');
+    const lblTagsHeading = document.getElementById('lbl-tags-heading');
+    const lblShortcutHint = document.getElementById('lbl-shortcut-hint');
+    const lblSort = document.getElementById('lbl-sort');
+    const modalTitle = document.getElementById('modal-title');
+    const lblStep1 = document.getElementById('lbl-step1');
+    const lblDropzone = document.getElementById('lbl-dropzone');
+    const lblStep2 = document.getElementById('lbl-step2');
+
+    // --- Update Static UI texts when language toggles ---
+    function updateStaticUI() {
+      langIndicator.textContent = t('langSwitchBtn');
+      searchInput.placeholder = t('searchPlaceholder');
+      lblTagsHeading.innerHTML = `<i class="ph ph-tag"></i> ${t('tagsHeading')}`;
+      btnResetTags.textContent = t('resetFilter');
+      lblShortcutHint.textContent = t('shortcutHint');
+      lblSort.textContent = t('sortLabel');
+      lblImportBtn.textContent = t('importBtn');
+      widthIndicator.textContent = isWideView ? t('widthWide') : t('widthNormal');
+
+      modalTitle.textContent = t('importModalTitle');
+      lblStep1.textContent = t('step1Label');
+      lblDropzone.textContent = t('dropzoneText');
+      lblStep2.textContent = t('step2Label');
+      btnFillSampleTemplate.textContent = t('sampleTemplateBtn');
+      btnLoadBundledData.textContent = t('restoreBundledBtn');
+      btnCancelModal.textContent = t('cancelBtn');
+      btnConfirmImport.textContent = t('confirmImportBtn');
+
+      sortSelect.options[0].text = t('sortYearDesc');
+      sortSelect.options[1].text = t('sortYearAsc');
+      sortSelect.options[2].text = t('sortTitleAsc');
+
+      const lblFilterBookmarks = document.getElementById('lbl-filter-bookmarks');
+      if (lblFilterBookmarks) {
+        lblFilterBookmarks.textContent = t('filterBookmarks');
+      }
+    }
+
+    // Toggle language handler
+    btnLangToggle.addEventListener('click', () => {
+      currentLang = currentLang === 'zh' ? 'en' : 'zh';
+      localStorage.setItem('paper_reader_lang', currentLang);
+      updateStaticUI();
+      renderTagFilters();
+      renderPaperList();
+      renderReadingPane();
+      showToast(currentLang === 'zh' ? "已切換為繁體中文" : "Switched to English interface");
+    });
+
+    // --- Data Initialization ---
+    function initData() {
+      const saved = localStorage.getItem('literature_papers_db_v2');
+      if (saved) {
+        try {
+          papers = JSON.parse(saved);
+        } catch(e) {
+          papers = JSON.parse(JSON.stringify(currentLang === 'en' ? BUNDLED_PAPERS_EN : BUNDLED_PAPERS));
+        }
+      } else {
+        papers = JSON.parse(JSON.stringify(currentLang === 'en' ? BUNDLED_PAPERS_EN : BUNDLED_PAPERS));
+        savePapers();
+      }
+
+      if (papers.length > 0) {
+        selectedPaperId = papers[0].id || 'p-0';
+      }
+    }
+
+    function savePapers() {
+      localStorage.setItem('literature_papers_db_v2', JSON.stringify(papers));
+    }
+
+    // --- Toast helper ---
+    let toastTimer = null;
+    function showToast(msg) {
+      toastText.textContent = msg;
+      toast.classList.remove('opacity-0', 'pointer-events-none');
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toast.classList.add('opacity-0', 'pointer-events-none');
+      }, 2000);
+    }
+
+    // --- Normalize fields for dual schema ---
+    function normalizePaper(p) {
+      const authors = Array.isArray(p.authors) ? p.authors.join(', ') : (p.authors || t('unknownAuthor'));
+      const tags = Array.isArray(p.tags) ? p.tags : [];
+      const abstractText = p.summary || p.abstract || '';
+      
+      let instruments = [];
+      if (p.direction && Array.isArray(p.direction.instruments)) {
+        instruments = p.direction.instruments;
+      } else if (Array.isArray(p.apparatus)) {
+        instruments = p.apparatus;
+      }
+
+      let theories = [];
+      if (p.direction && Array.isArray(p.direction.theories)) {
+        theories = p.direction.theories;
+      } else if (Array.isArray(p.theories)) {
+        theories = p.theories;
+      }
+
+      let limitations = [];
+      if (p.outlook && Array.isArray(p.outlook.limitations)) {
+        limitations = p.outlook.limitations;
+      } else if (Array.isArray(p.limitations)) {
+        limitations = p.limitations;
+      }
+
+      let futureDirections = [];
+      if (p.outlook && Array.isArray(p.outlook.futureDirections)) {
+        futureDirections = p.outlook.futureDirections;
+      } else if (Array.isArray(p.outlook)) {
+        futureDirections = p.outlook;
+      }
+
+      const institution = p.institution || p.affiliation || '';
+      const journal = p.journal || '';
+
+      return {
+        ...p,
+        authorsStr: authors,
+        tags,
+        abstractText,
+        instruments,
+        theories,
+        limitations,
+        futureDirections,
+        institution,
+        journal
+      };
+    }
+
+    // --- Extract and Render Tags Filter ---
+    function renderTagFilters() {
+      const tagCounts = {};
+      papers.forEach(p => {
+        (p.tags || []).forEach(t => {
+          tagCounts[t] = (tagCounts[t] || 0) + 1;
+        });
+      });
+
+      const sortedTags = Object.keys(tagCounts).sort((a, b) => tagCounts[b] - tagCounts[a]);
+
+      tagPillsContainer.innerHTML = sortedTags.map(tag => {
+        const isActive = activeTag === tag;
+        return `
+          <button 
+            data-tag="${escapeHtml(tag)}" 
+            class="tag-filter-btn text-[10px] px-2 py-0.5 rounded-full font-medium transition flex items-center gap-1 ${
+              isActive 
+                ? 'bg-stone-900 text-white dark:bg-stone-100 dark:text-stone-900 shadow-sm' 
+                : 'bg-stone-100 text-stone-600 dark:bg-stone-800 dark:text-stone-300 hover:bg-stone-200 dark:hover:bg-stone-700'
+            }"
+          >
+            <span>#${escapeHtml(tag)}</span>
+            <span class="text-[9px] opacity-60 font-mono">(${tagCounts[tag]})</span>
+          </button>
+        `;
+      }).join('');
+
+      document.querySelectorAll('.tag-filter-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const clicked = btn.getAttribute('data-tag');
+          if (activeTag === clicked) {
+            activeTag = null;
+          } else {
+            activeTag = clicked;
+          }
+          updateTagFilterState();
+          renderPaperList();
+        });
+      });
+
+      updateTagFilterState();
+    }
+
+    function updateTagFilterState() {
+      if (activeTag) {
+        btnResetTags.classList.remove('hidden');
+        activeTagBadge.classList.remove('hidden');
+        activeTagBadge.textContent = `#${activeTag}`;
+      } else {
+        btnResetTags.classList.add('hidden');
+        activeTagBadge.classList.add('hidden');
+      }
+    }
+
+    btnResetTags.addEventListener('click', () => {
+      activeTag = null;
+      renderTagFilters();
+      renderPaperList();
+    });
+
+    // --- Filtering & Sorting ---
+    function getFilteredAndSortedPapers() {
+      const q = searchQuery.trim().toLowerCase();
+
+      let list = papers.filter(p => {
+        const norm = normalizePaper(p);
+
+        if (onlyBookmarked && !p.bookmarked) {
+          return false;
+        }
+        
+        if (activeTag && !norm.tags.includes(activeTag)) {
+          return false;
+        }
+
+        if (q) {
+          const matchTitle = (norm.title || '').toLowerCase().includes(q);
+          const matchAuthors = norm.authorsStr.toLowerCase().includes(q);
+          const matchAbstract = norm.abstractText.toLowerCase().includes(q);
+          const matchInst = norm.institution.toLowerCase().includes(q);
+          const matchYear = String(norm.year || '').includes(q);
+          const matchTags = norm.tags.some(t => t.toLowerCase().includes(q));
+          const matchDOI = (norm.doi || '').toLowerCase().includes(q);
+          const matchEquip = norm.instruments.some(i => i.toLowerCase().includes(q));
+          const matchTheories = norm.theories.some(t => t.toLowerCase().includes(q));
+
+          return matchTitle || matchAuthors || matchAbstract || matchInst || matchYear || matchTags || matchDOI || matchEquip || matchTheories;
+        }
+
+        return true;
+      });
+
+      list.sort((a, b) => {
+        const yearA = Number(a.year) || 0;
+        const yearB = Number(b.year) || 0;
+        if (currentSort === 'year-desc') return yearB - yearA;
+        if (currentSort === 'year-asc') return yearA - yearB;
+        if (currentSort === 'title-asc') return (a.title || '').localeCompare(b.title || '');
+        return 0;
+      });
+
+      return list;
+    }
+
+    // --- Render Left List ---
+    function renderPaperList() {
+      const filtered = getFilteredAndSortedPapers();
+      paperCountLabel.textContent = t('totalPapers', filtered.length);
+
+      if (filtered.length === 0) {
+        paperListContainer.innerHTML = `
+          <div class="p-8 text-center text-stone-400">
+            <i class="ph ph-folder-open text-3xl mb-2"></i>
+            <p class="text-xs">${t('noMatch')}</p>
+          </div>
+        `;
+        return;
+      }
+
+      paperListContainer.innerHTML = filtered.map((item) => {
+        const norm = normalizePaper(item);
+        const isSelected = item.id === selectedPaperId;
+
+        return `
+          <div 
+            data-id="${item.id}"
+            class="paper-item p-3.5 cursor-pointer transition border-l-2 text-left ${
+              isSelected 
+                ? 'bg-stone-100/90 dark:bg-stone-800/80 border-stone-900 dark:border-stone-100' 
+                : 'border-transparent hover:bg-stone-100/50 dark:hover:bg-stone-800/40'
+            }"
+          >
+            <div class="flex items-baseline justify-between gap-1 mb-1">
+              <div class="flex items-center gap-1.5">
+                <span class="text-[11px] font-mono text-stone-500 dark:text-stone-400 font-semibold">
+                  ${norm.year ? norm.year : 'N/A'}
+                </span>
+                ${item.bookmarked ? `<i class="ph-fill ph-bookmark-simple text-amber-500 text-xs" title="已收藏"></i>` : ''}
+              </div>
+              ${norm.journal ? `
+                <span class="text-[10px] text-stone-500 dark:text-stone-400 truncate max-w-[150px] font-medium" title="${escapeHtml(norm.journal)}">
+                  ${escapeHtml(norm.journal)}
+                </span>
+              ` : (norm.institution ? `
+                <span class="text-[10px] text-stone-400 truncate max-w-[150px]" title="${escapeHtml(norm.institution)}">
+                  ${escapeHtml(norm.institution)}
+                </span>
+              ` : '')}
+            </div>
+
+            <h3 class="text-xs font-semibold text-stone-800 dark:text-stone-200 line-clamp-2 leading-snug mb-1">
+              ${escapeHtml(norm.title || t('untitled'))}
+            </h3>
+
+            <p class="text-[11px] text-stone-500 dark:text-stone-400 truncate mb-2">
+              ${escapeHtml(norm.authorsStr)}
+            </p>
+
+            ${norm.tags.length > 0 ? `
+              <div class="flex flex-wrap gap-1">
+                ${norm.tags.slice(0, 4).map(tag => `
+                  <span class="text-[9px] px-1.5 py-0.5 rounded bg-stone-200/60 dark:bg-stone-800 text-stone-600 dark:text-stone-300">
+                    #${escapeHtml(tag)}
+                  </span>
+                `).join('')}
+                ${norm.tags.length > 4 ? `<span class="text-[9px] text-stone-400">+${norm.tags.length - 4}</span>` : ''}
+              </div>
+            ` : ''}
+          </div>
+        `;
+      }).join('');
+
+      document.querySelectorAll('.paper-item').forEach(el => {
+        el.addEventListener('click', () => {
+          selectedPaperId = el.getAttribute('data-id');
+          renderPaperList();
+          renderReadingPane();
+        });
+      });
+    }
+
+    // --- Render Reading Detail Content Pane ---
+    function renderReadingPane() {
+      const raw = papers.find(p => p.id === selectedPaperId) || papers[0];
+
+      if (!raw) {
+        readingContainer.innerHTML = `
+          <div class="h-96 flex flex-col items-center justify-center text-stone-400">
+            <i class="ph ph-article text-4xl mb-3"></i>
+            <p class="text-sm">${t('noSelection')}</p>
+          </div>
+        `;
+        return;
+      }
+
+      const p = normalizePaper(raw);
+      const font = fontSizes[fontSizeLevel];
+      const linkUrl = p.url || (p.doi ? `https://doi.org/${p.doi}` : null);
+
+      readingContainer.innerHTML = `
+        <article class="space-y-7 pb-16">
+          <!-- Article Header -->
+          <div class="border-b border-stone-200 dark:border-stone-800 pb-5 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                ${p.year ? `<span class="text-xs font-mono font-bold px-2 py-0.5 rounded bg-stone-200/80 dark:bg-stone-800 text-stone-800 dark:text-stone-200">${p.year}</span>` : ''}
+                ${p.journal ? `<span class="text-xs text-stone-600 dark:text-stone-300 font-medium px-2 py-0.5 rounded bg-stone-100 dark:bg-stone-800/60 border border-stone-200 dark:border-stone-700">${escapeHtml(p.journal)}</span>` : ''}
+              </div>
+
+              <!-- Action button bar -->
+              <div class="flex items-center space-x-2">
+                <!-- Bookmark Toggle Button -->
+                <button id="btn-toggle-bookmark" class="inline-flex items-center space-x-1 text-xs px-2.5 py-1 rounded-md border transition ${
+                  p.bookmarked 
+                    ? 'border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 text-amber-600 dark:text-amber-400' 
+                    : 'border-stone-200 dark:border-stone-800 bg-white dark:bg-stone-900 text-stone-600 dark:text-stone-300 hover:text-stone-900 dark:hover:text-stone-100'
+                }">
+                  <i class="${p.bookmarked ? 'ph-fill ph-bookmark-simple text-amber-500' : 'ph ph-bookmark-simple'} text-sm"></i>
+                  <span>${p.bookmarked ? t('bookmarkRemove') : t('bookmarkAdd')}</span>
+                </button>
+
+                <!-- Copy Citation Button -->
+                <button id="btn-copy-citation" class="inline-flex items-center space-x-1 text-xs text-stone-600 hover:text-stone-900 dark:text-stone-300 dark:hover:text-stone-100 px-2.5 py-1 rounded-md border border-stone-200 dark:border-stone-800 bg-white dark:bg-stone-900 transition">
+                  <i class="ph ph-copy"></i>
+                  <span>${t('copyCitation')}</span>
+                </button>
+
+                <!-- DOI External Link -->
+                ${linkUrl ? `
+                  <a href="${linkUrl}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center space-x-1 text-xs text-stone-600 hover:text-stone-900 dark:text-stone-300 dark:hover:text-stone-100 px-2.5 py-1 rounded-md border border-stone-200 dark:border-stone-800 bg-white dark:bg-stone-900 transition">
+                    <i class="ph ph-arrow-square-out"></i>
+                    <span>${t('originalDoi')}</span>
+                  </a>
+                ` : ''}
+
+                <!-- Delete Paper Button -->
+                <button id="btn-delete-paper" title="${t('deletePaper')}" class="inline-flex items-center space-x-1 text-xs text-rose-600 hover:text-rose-700 hover:bg-rose-50 dark:hover:bg-rose-950/30 dark:text-rose-400 px-2.5 py-1 rounded-md border border-rose-200 dark:border-rose-900/40 bg-white dark:bg-stone-900 transition">
+                  <i class="ph ph-trash"></i>
+                  <span class="hidden sm:inline">${t('deletePaper')}</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Title -->
+            <h1 class="${font.title} font-serif font-bold text-stone-900 dark:text-stone-50 leading-tight tracking-tight">
+              ${escapeHtml(p.title || t('untitled'))}
+            </h1>
+
+            <!-- Authors & Institution -->
+            <div class="space-y-1">
+              <p class="text-sm font-medium text-stone-700 dark:text-stone-200">
+                ${escapeHtml(p.authorsStr)}
+              </p>
+              ${p.institution ? `
+                <p class="text-xs text-stone-500 dark:text-stone-400 leading-relaxed flex items-start gap-1">
+                  <i class="ph ph-buildings text-sm shrink-0 mt-0.5"></i>
+                  <span>${escapeHtml(p.institution)}</span>
+                </p>
+              ` : ''}
+            </div>
+
+            <!-- Tags list -->
+            ${p.tags.length > 0 ? `
+              <div class="flex flex-wrap items-center gap-1.5 pt-1">
+                ${p.tags.map(tag => `
+                  <button data-tag="${escapeHtml(tag)}" class="btn-detail-tag text-xs px-2.5 py-0.5 rounded-full bg-stone-100 dark:bg-stone-800/80 text-stone-600 dark:text-stone-300 border border-stone-200/70 dark:border-stone-700/60 hover:border-stone-400 transition">
+                    #${escapeHtml(tag)}
+                  </button>
+                `).join('')}
+              </div>
+            ` : ''}
+          </div>
+
+          <!-- Highlight Key Metrics Bar -->
+          ${(p.systemType || p.externalField || p.fieldMechanism || p.keyImprovement) ? `
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-3 bg-stone-100/70 dark:bg-stone-900/60 p-4 rounded-xl border border-stone-200/80 dark:border-stone-800 text-xs">
+              ${p.systemType ? `
+                <div>
+                  <span class="text-stone-400 font-mono text-[10px] block uppercase font-medium">${t('systemType')}</span>
+                  <span class="font-medium text-stone-800 dark:text-stone-200">${escapeHtml(p.systemType)}</span>
+                </div>
+              ` : ''}
+              ${p.externalField ? `
+                <div>
+                  <span class="text-stone-400 font-mono text-[10px] block uppercase font-medium">${t('externalField')}</span>
+                  <span class="font-medium text-stone-800 dark:text-stone-200">${escapeHtml(p.externalField)}</span>
+                </div>
+              ` : ''}
+              ${p.fieldMechanism ? `
+                <div class="md:col-span-2">
+                  <span class="text-stone-400 font-mono text-[10px] block uppercase font-medium">${t('microMechanism')}</span>
+                  <p class="text-stone-700 dark:text-stone-300 leading-relaxed">${escapeHtml(p.fieldMechanism)}</p>
+                </div>
+              ` : ''}
+              ${p.keyImprovement ? `
+                <div class="md:col-span-2 bg-emerald-50 dark:bg-emerald-950/20 p-2.5 rounded-lg border border-emerald-200 dark:border-emerald-900/30">
+                  <span class="text-emerald-700 dark:text-emerald-400 font-mono text-[10px] block uppercase font-bold flex items-center gap-1">
+                    <i class="ph ph-trend-up"></i> ${t('keyImprovement')}
+                  </span>
+                  <p class="text-emerald-900 dark:text-emerald-200 font-medium text-xs mt-0.5">${escapeHtml(p.keyImprovement)}</p>
+                </div>
+              ` : ''}
+            </div>
+          ` : ''}
+
+          <!-- Summary / Abstract Section -->
+          ${p.abstractText ? `
+            <section class="space-y-2">
+              <div class="flex items-center justify-between">
+                <h2 class="text-xs font-mono uppercase tracking-wider text-stone-500 font-semibold flex items-center gap-1.5">
+                  <i class="ph ph-quotes text-sm"></i>
+                  <span>${t('summaryAbstract')}</span>
+                </h2>
+              </div>
+              <div class="font-serif ${font.body} paper-body-content text-stone-800 dark:text-stone-200 whitespace-pre-line text-justify bg-white dark:bg-stone-900/30 p-5 rounded-xl border border-stone-200/80 dark:border-stone-800 shadow-sm">
+                ${escapeHtml(p.abstractText)}
+              </div>
+            </section>
+          ` : ''}
+
+          <!-- Dual Section: Instruments & Theories -->
+          ${(p.instruments.length > 0 || p.theories.length > 0) ? `
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <!-- Instruments -->
+              ${p.instruments.length > 0 ? `
+                <section class="bg-white dark:bg-stone-900/40 p-4 rounded-xl border border-stone-200/80 dark:border-stone-800 flex flex-col">
+                  <h3 class="text-xs font-semibold text-stone-800 dark:text-stone-200 flex items-center gap-1.5 mb-3">
+                    <i class="ph ph-flask text-sm text-blue-600 dark:text-blue-400"></i>
+                    <span>${t('instruments')}</span>
+                  </h3>
+                  <ul class="space-y-2 text-xs text-stone-600 dark:text-stone-300 flex-1">
+                    ${p.instruments.map(inst => `
+                      <li class="flex items-start gap-2">
+                        <span class="w-1.5 h-1.5 rounded-full bg-blue-500 mt-1.5 shrink-0"></span>
+                        <span class="leading-relaxed">${escapeHtml(inst)}</span>
+                      </li>
+                    `).join('')}
+                  </ul>
+                </section>
+              ` : ''}
+
+              <!-- Theories -->
+              ${p.theories.length > 0 ? `
+                <section class="bg-white dark:bg-stone-900/40 p-4 rounded-xl border border-stone-200/80 dark:border-stone-800 flex flex-col">
+                  <h3 class="text-xs font-semibold text-stone-800 dark:text-stone-200 flex items-center gap-1.5 mb-3">
+                    <i class="ph ph-math-operations text-sm text-purple-600 dark:text-purple-400"></i>
+                    <span>${t('theories')}</span>
+                  </h3>
+                  <ul class="space-y-2 text-xs text-stone-600 dark:text-stone-300 flex-1">
+                    ${p.theories.map(th => `
+                      <li class="flex items-start gap-2">
+                        <span class="w-1.5 h-1.5 rounded-full bg-purple-500 mt-1.5 shrink-0"></span>
+                        <span class="leading-relaxed">${escapeHtml(th)}</span>
+                      </li>
+                    `).join('')}
+                  </ul>
+                </section>
+              ` : ''}
+            </div>
+          ` : ''}
+
+          <!-- Dual Section: Limitations & Future Outlook -->
+          ${(p.limitations.length > 0 || p.futureDirections.length > 0) ? `
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <!-- Limitations -->
+              ${p.limitations.length > 0 ? `
+                <section class="bg-amber-50/40 dark:bg-amber-950/20 border border-amber-200/60 dark:border-amber-900/40 p-4 rounded-xl">
+                  <h3 class="text-xs font-semibold text-amber-800 dark:text-amber-300 flex items-center gap-1.5 mb-2.5">
+                    <i class="ph ph-warning-circle text-sm"></i>
+                    <span>${t('limitations')}</span>
+                  </h3>
+                  <ul class="space-y-2 text-xs text-stone-700 dark:text-stone-300">
+                    ${p.limitations.map(lim => `
+                      <li class="flex items-start gap-2">
+                        <span class="w-1.5 h-1.5 rounded-full bg-amber-500 mt-1.5 shrink-0"></span>
+                        <span class="leading-relaxed">${escapeHtml(lim)}</span>
+                      </li>
+                    `).join('')}
+                  </ul>
+                </section>
+              ` : ''}
+
+              <!-- Future Directions -->
+              ${p.futureDirections.length > 0 ? `
+                <section class="bg-blue-50/40 dark:bg-blue-950/20 border border-blue-200/60 dark:border-blue-900/40 p-4 rounded-xl">
+                  <h3 class="text-xs font-semibold text-blue-800 dark:text-blue-300 flex items-center gap-1.5 mb-2.5">
+                    <i class="ph ph-compass text-sm"></i>
+                    <span>${t('outlook')}</span>
+                  </h3>
+                  <ul class="space-y-2 text-xs text-stone-700 dark:text-stone-300">
+                    ${p.futureDirections.map(dir => `
+                      <li class="flex items-start gap-2">
+                        <span class="w-1.5 h-1.5 rounded-full bg-blue-500 mt-1.5 shrink-0"></span>
+                        <span class="leading-relaxed">${escapeHtml(dir)}</span>
+                      </li>
+                    `).join('')}
+                  </ul>
+                </section>
+              ` : ''}
+            </div>
+          ` : ''}
+
+          <!-- Personal Notes Interactive Section -->
+          <section class="bg-white dark:bg-stone-900/40 border border-stone-200/80 dark:border-stone-800 rounded-xl p-4 shadow-sm">
+            <div class="flex items-center justify-between mb-2.5">
+              <h3 class="text-xs font-semibold text-stone-800 dark:text-stone-200 flex items-center gap-1.5">
+                <i class="ph ph-note-pencil text-base text-amber-500"></i>
+                <span>${t('personalNotes')}</span>
+              </h3>
+              <div class="flex items-center gap-2">
+                <span id="note-save-status" class="text-[10px] text-stone-400 font-mono transition-opacity">已同步</span>
+                <button id="btn-clear-note" class="text-[10px] text-stone-400 hover:text-red-500 transition underline">
+                  清空
+                </button>
+              </div>
+            </div>
+            <textarea
+              id="paper-note-input"
+              rows="4"
+              placeholder="${t('notesPlaceholder') || '在此輸入你的個人閱讀筆記與實驗想法（輸入後自動儲存）...'}"
+              class="w-full text-xs font-sans p-3 rounded-lg border border-stone-200 dark:border-stone-700 bg-stone-50/60 dark:bg-stone-800/50 focus:bg-white dark:focus:bg-stone-800 text-stone-800 dark:text-stone-200 focus:outline-none focus:ring-1 focus:ring-stone-400 transition resize-y leading-relaxed"
+            >${escapeHtml(p.notes || '')}</textarea>
+          </section>
+        </article>
+      `;
+
+      // Copy citation listener
+      const btnCopyCitation = document.getElementById('btn-copy-citation');
+      if (btnCopyCitation) {
+        btnCopyCitation.addEventListener('click', () => {
+          const citation = `${p.authorsStr} (${p.year || 'n.d.'}). "${p.title}". ${p.journal || ''}. ${p.doi ? `DOI: ${p.doi}` : ''}`.trim();
+          copyToClipboard(citation, t('citationCopiedToast'));
+        });
+      }
+
+      // Delete Paper listener
+      const btnDeletePaper = document.getElementById('btn-delete-paper');
+      if (btnDeletePaper) {
+        btnDeletePaper.addEventListener('click', () => {
+          const paperTitle = p.title || t('untitled');
+          if (confirm(t('confirmDeletePaper', paperTitle))) {
+            deletePaper(raw.id);
+          }
+        });
+      }
+
+      // Tag buttons in reading view
+      document.querySelectorAll('.btn-detail-tag').forEach(btn => {
+        btn.addEventListener('click', () => {
+          activeTag = btn.getAttribute('data-tag');
+          renderTagFilters();
+          renderPaperList();
+        });
+      });
+
+      // 筆記即時自動儲存監聽
+      const noteInput = document.getElementById('paper-note-input');
+      const noteStatus = document.getElementById('note-save-status');
+      const btnClearNote = document.getElementById('btn-clear-note');
+      let noteDebounceTimer = null;
+
+      if (noteInput) {
+        noteInput.addEventListener('input', (e) => {
+          const val = e.target.value;
+          if (noteStatus) noteStatus.textContent = '儲存中...';
+
+          clearTimeout(noteDebounceTimer);
+          noteDebounceTimer = setTimeout(() => {
+            const target = papers.find(item => item.id === selectedPaperId);
+            if (target) {
+              target.notes = val;
+              savePapers();
+              if (noteStatus) noteStatus.textContent = '已同步';
+            }
+          }, 400);
+        });
+      }
+
+      if (btnClearNote && noteInput) {
+        btnClearNote.addEventListener('click', () => {
+          if (noteInput.value.trim() && confirm(t('confirmClearNote'))) {
+            noteInput.value = '';
+            const target = papers.find(item => item.id === selectedPaperId);
+            if (target) {
+              target.notes = '';
+              savePapers();
+              if (noteStatus) noteStatus.textContent = t('noteClearedToast') || 'Cleared';
+            }
+          }
+        });
+      }
+
+      // 書籤切換監聽
+      const btnToggleBookmark = document.getElementById('btn-toggle-bookmark');
+      if (btnToggleBookmark) {
+        btnToggleBookmark.addEventListener('click', () => {
+          const target = papers.find(item => item.id === selectedPaperId);
+          if (target) {
+            target.bookmarked = !target.bookmarked;
+            savePapers();
+            renderReadingPane();
+            renderPaperList();
+            showToast(target.bookmarked ? t('bookmarkedToast') : t('unbookmarkedToast'));
+          }
+        });
+      }
+    }
+
+    // --- Delete Paper Handler ---
+    function deletePaper(paperId) {
+      const idx = papers.findIndex(p => p.id === paperId);
+      if (idx === -1) return;
+
+      papers.splice(idx, 1);
+      savePapers();
+
+      // 切換選取的文獻（優先選下一篇，否則選前一篇或設為 null）
+      if (papers.length > 0) {
+        const nextIdx = idx < papers.length ? idx : papers.length - 1;
+        selectedPaperId = papers[nextIdx].id;
+      } else {
+        selectedPaperId = null;
+      }
+
+      renderTagFilters();
+      renderPaperList();
+      renderReadingPane();
+      showToast(t('paperDeletedToast'));
+    }
+
+    // --- Utility Functions ---
+    function escapeHtml(str) {
+      if (!str) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+
+    function copyToClipboard(text, msg) {
+      const textarea = document.createElement("textarea");
+      textarea.value = text;
+      document.body.appendChild(textarea);
+      textarea.select();
+      try {
+        document.execCommand('copy');
+        showToast(msg || t('citationCopiedToast'));
+      } catch (err) {
+        showToast(t('copyFailed'));
+      }
+      document.body.removeChild(textarea);
+    }
+
+    // --- Keyboard Navigation ---
+    window.addEventListener('keydown', (e) => {
+      if ((e.key === '[' || (e.ctrlKey && e.key.toLowerCase() === 'b')) && !['INPUT', 'TEXTAREA'].includes(document.activeElement?.tagName)) {
+        e.preventDefault();
+        toggleSidebar();
+        return;
+      }
+
+      if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) return;
+
+      const filtered = getFilteredAndSortedPapers();
+      if (filtered.length === 0) return;
+
+      const idx = filtered.findIndex(p => p.id === selectedPaperId);
+
+      if (e.key === 'ArrowRight' || e.key === 'j' || e.key === 'J') {
+        e.preventDefault();
+        const next = (idx + 1 < filtered.length) ? idx + 1 : 0;
+        selectedPaperId = filtered[next].id;
+        renderPaperList();
+        renderReadingPane();
+        scrollSelectedIntoView();
+      } 
+      else if (e.key === 'ArrowLeft' || e.key === 'k' || e.key === 'K') {
+        e.preventDefault();
+        const prev = (idx - 1 >= 0) ? idx - 1 : filtered.length - 1;
+        selectedPaperId = filtered[prev].id;
+        renderPaperList();
+        renderReadingPane();
+        scrollSelectedIntoView();
+      }
+    });
+
+    function scrollSelectedIntoView() {
+      const el = document.querySelector(`.paper-item[data-id="${selectedPaperId}"]`);
+      if (el) {
+        el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      }
+    }
+
+    // --- Sidebar Toggle Logic ---
+    function toggleSidebar(forceState = null) {
+      isSidebarOpen = forceState !== null ? forceState : !isSidebarOpen;
+      if (isSidebarOpen) {
+        sidebarPanel.classList.remove('w-0', 'min-w-0', 'border-r-0', 'opacity-0');
+        sidebarPanel.classList.add('w-80', 'md:w-96', 'lg:w-[410px]', 'border-r', 'opacity-100');
+        btnToggleSidebar.classList.remove('bg-stone-200', 'dark:bg-stone-700');
+      } else {
+        sidebarPanel.classList.remove('w-80', 'md:w-96', 'lg:w-[410px]', 'border-r', 'opacity-100');
+        sidebarPanel.classList.add('w-0', 'min-w-0', 'border-r-0', 'opacity-0');
+        btnToggleSidebar.classList.add('bg-stone-200', 'dark:bg-stone-700');
+        showToast(t('sidebarCollapsedToast'));
+      }
+    }
+
+    btnToggleSidebar.addEventListener('click', () => toggleSidebar());
+    btnCollapseSidebar.addEventListener('click', () => toggleSidebar(false));
+
+    // 書籤篩選按鈕監聽
+    const btnFilterBookmarks = document.getElementById('btn-filter-bookmarks');
+    if (btnFilterBookmarks) {
+      btnFilterBookmarks.addEventListener('click', () => {
+        onlyBookmarked = !onlyBookmarked;
+        if (onlyBookmarked) {
+          btnFilterBookmarks.classList.add('bg-amber-100', 'text-amber-800', 'border-amber-300', 'dark:bg-amber-900/50', 'dark:text-amber-200');
+        } else {
+          btnFilterBookmarks.classList.remove('bg-amber-100', 'text-amber-800', 'border-amber-300', 'dark:bg-amber-900/50', 'dark:text-amber-200');
+        }
+        renderPaperList();
+      });
+    }
+
+    // --- Search & Sort Events ---
+    searchInput.addEventListener('input', (e) => {
+      searchQuery = e.target.value;
+      btnClearSearch.classList.toggle('hidden', !searchQuery);
+      renderPaperList();
+    });
+
+    btnClearSearch.addEventListener('click', () => {
+      searchInput.value = '';
+      searchQuery = '';
+      btnClearSearch.classList.add('hidden');
+      renderPaperList();
+    });
+
+    sortSelect.addEventListener('change', (e) => {
+      currentSort = e.target.value;
+      renderPaperList();
+    });
+
+    // --- Font & Width Controls ---
+    btnFontDec.addEventListener('click', () => {
+      if (fontSizeLevel > 0) {
+        fontSizeLevel--;
+        renderReadingPane();
+      }
+    });
+
+    btnFontInc.addEventListener('click', () => {
+      if (fontSizeLevel < fontSizes.length - 1) {
+        fontSizeLevel++;
+        renderReadingPane();
+      }
+    });
+
+    btnWidthToggle.addEventListener('click', () => {
+      isWideView = !isWideView;
+      if (isWideView) {
+        readingContainer.classList.remove('max-w-3xl');
+        readingContainer.classList.add('max-w-5xl');
+        widthIndicator.textContent = t('widthWide');
+      } else {
+        readingContainer.classList.remove('max-w-5xl');
+        readingContainer.classList.add('max-w-3xl');
+        widthIndicator.textContent = t('widthNormal');
+      }
+    });
+
+    // --- Dark Mode ---
+    btnToggleTheme.addEventListener('click', () => {
+      document.documentElement.classList.toggle('dark');
+      localStorage.setItem('theme', document.documentElement.classList.contains('dark') ? 'dark' : 'light');
+    });
+
+    if (localStorage.getItem('theme') === 'dark' || (!localStorage.getItem('theme') && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+      document.documentElement.classList.add('dark');
+    }
+
+    // --- Modal & Manual Import/Export ---
+    btnOpenImport.addEventListener('click', () => {
+      importModal.classList.remove('hidden');
+      jsonTextarea.value = '';
+    });
+
+    btnCloseModal.addEventListener('click', () => importModal.classList.add('hidden'));
+    btnCancelModal.addEventListener('click', () => importModal.classList.add('hidden'));
+
+    dropzone.addEventListener('click', () => fileInput.click());
+    dropzone.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      dropzone.classList.add('border-stone-500', 'bg-stone-100', 'dark:bg-stone-800');
+    });
+    dropzone.addEventListener('dragleave', () => {
+      dropzone.classList.remove('border-stone-500', 'bg-stone-100', 'dark:bg-stone-800');
+    });
+    dropzone.addEventListener('drop', (e) => {
+      e.preventDefault();
+      dropzone.classList.remove('border-stone-500', 'bg-stone-100', 'dark:bg-stone-800');
+      if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+        processUploadedFile(e.dataTransfer.files[0]);
+      }
+    });
+    fileInput.addEventListener('change', (e) => {
+      if (e.target.files && e.target.files[0]) {
+        processUploadedFile(e.target.files[0]);
+      }
+    });
+
+    function processUploadedFile(file) {
+      const reader = new FileReader();
+      reader.onload = (event) => {
+        jsonTextarea.value = event.target.result;
+        showToast(currentLang === 'zh' ? "已成功載入檔案，請點擊「確認匯入」" : "File loaded, click 'Confirm Import'");
+      };
+      reader.readAsText(file);
+    }
+
+    btnFillSampleTemplate.addEventListener('click', () => {
+      const sample = [
+        {
+          "id": "paper_custom_" + Date.now(),
+          "title": currentLang === 'zh' ? "新文獻標題範例" : "Sample Paper Title",
+          "journal": currentLang === 'zh' ? "學術期刊名稱" : "Academic Journal Name",
+          "year": 2026,
+          "authors": currentLang === 'zh' ? "作者一, 作者二" : "First Author, Second Author",
+          "institution": currentLang === 'zh' ? "研究機構名稱" : "Sample Institute of Technology",
+          "tags": ["HER", "Sample"],
+          "bookmarked": false,
+          "notes": currentLang === 'zh' ? "在此記錄這篇文獻的重點想法或實驗備註..." : "Sample research notes and thoughts...",
+          "direction": {
+            "instruments": currentLang === 'zh' ? ["量測設備 1", "量測設備 2"] : ["Instrument 1", "Apparatus 2"],
+            "theories": currentLang === 'zh' ? ["理論模型 1", "數值模型 2"] : ["Theoretical Model 1", "Simulation 2"]
+          },
+          "summary": currentLang === 'zh' ? "此處貼上論文核心摘要與研究重點總結..." : "Paste core research summary and abstract here...",
+          "outlook": {
+            "limitations": currentLang === 'zh' ? ["研究限制一"] : ["Limitation 1"],
+            "futureDirections": currentLang === 'zh' ? ["未來展望一"] : ["Future direction 1"]
+          },
+          "doi": "10.1000/sample.doi"
+        }
+      ];
+      jsonTextarea.value = JSON.stringify(sample, null, 2);
+    });
+
+    btnLoadBundledData.addEventListener('click', () => {
+      const dataset = currentLang === 'en' ? BUNDLED_PAPERS_EN : BUNDLED_PAPERS;
+      papers = JSON.parse(JSON.stringify(dataset));
+      selectedPaperId = papers[0].id;
+      savePapers();
+      renderTagFilters();
+      renderPaperList();
+      renderReadingPane();
+      importModal.classList.add('hidden');
+      showToast(t('restoreSuccessToast'));
+    });
+
+    btnConfirmImport.addEventListener('click', () => {
+      const raw = jsonTextarea.value.trim();
+      if (!raw) {
+        showToast(t('emptyImportToast'));
+        return;
+      }
+
+      try {
+        const parsed = JSON.parse(raw);
+        let paperList = [];
+
+        if (Array.isArray(parsed)) {
+          paperList = parsed;
+        } else if (parsed && Array.isArray(parsed.papers)) {
+          paperList = parsed.papers;
+        } else if (parsed && typeof parsed === 'object') {
+          paperList = [parsed];
+        }
+
+        if (paperList.length === 0) {
+          showToast(t('emptyDataToast'));
+          return;
+        }
+
+        papers = paperList.map((item, idx) => ({
+          ...item,
+          id: item.id || `paper_${Date.now()}_${idx}`
+        }));
+
+        selectedPaperId = papers[0].id;
+        savePapers();
+        renderTagFilters();
+        renderPaperList();
+        renderReadingPane();
+        importModal.classList.add('hidden');
+        showToast(t('importSuccessToast', papers.length));
+      } catch (err) {
+        showToast(t('parseErrorToast'));
+      }
+    });
+
+    btnExportJson.addEventListener('click', () => {
+      const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(papers, null, 2));
+      const downloadAnchor = document.createElement('a');
+      downloadAnchor.setAttribute("href", dataStr);
+      downloadAnchor.setAttribute("download", `literature_database_${new Date().toISOString().slice(0, 10)}.json`);
+      document.body.appendChild(downloadAnchor);
+      downloadAnchor.click();
+      downloadAnchor.remove();
+      showToast(t('exportSuccessToast'));
+    });
+
+    // --- On Load Init ---
+    window.onload = function () {
+      initData();
+      updateStaticUI();
+      renderTagFilters();
+      renderPaperList();
+      renderReadingPane();
+    };
+  </script>
+</body>
+</html>
