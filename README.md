@@ -4,7 +4,7 @@ A lightweight, front-end-only web tool for organizing research literature. No in
 
 🔗 **Live app:** https://your-username.github.io/literature-tool/
 
-![Overview](images/01-overview.png)
+![Overview](images/01-overview.jpg)
 
 ## Features
 - Search by title, author, keyword, or equipment
@@ -21,11 +21,11 @@ A lightweight, front-end-only web tool for organizing research literature. No in
 1. Open the app. The start screen shows the sample references.
 2. Click the **Import JSON** button at the top right.
 
-   ![Import button](images/02-import-button.png)
+   ![Import button](images/02-import-button.jpg)
 
 3. Upload a `.json` file (such as `sample-reference.json`) or paste JSON text directly.
 
-   ![Import dialog](images/03-import-dialog.png)
+   ![Import dialog](images/03-import-dialog.jpg)
 
 ## Make Your Own reference.json
 Ask an AI assistant (Gemini, ChatGPT, Claude, etc.). Attach the sample JSON and the paper PDF, then use a prompt like:
