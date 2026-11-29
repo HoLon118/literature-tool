@@ -2,7 +2,7 @@
 
 A lightweight, front-end-only web tool for organizing research literature. No installation required: just open it in your browser.
 
-🔗 **Live app:** [https://your-username.github.io/literature-tool/](https://holon118.github.io/literature-tool/)
+🔗 **Live app:** https://holon118.github.io/literature-tool/
 
 ![Overview](images/01-overview.jpg)
 
