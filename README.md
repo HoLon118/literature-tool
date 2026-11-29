@@ -27,6 +27,12 @@ A lightweight, front-end-only web tool for organizing research literature. No in
 
    ![Import dialog](images/03-import-dialog.jpg)
 
+> [!WARNING]
+> **Importing replaces your entire database.** It does not add to your existing references. Anything that is not in the imported JSON, including your bookmarks and notes, will be removed.
+>
+> - To **add** papers: export a backup first, merge the new papers into the exported JSON, then import the merged file.
+> - To **restore** a backup: import your latest `literature_database_YYYY-MM-DD.json`.
+
 ## Make Your Own reference.json
 Ask an AI assistant (Gemini, ChatGPT, Claude, etc.). Attach the sample JSON and the paper PDF, then use a prompt like:
 
@@ -34,6 +40,15 @@ Ask an AI assistant (Gemini, ChatGPT, Claude, etc.). Attach the sample JSON and 
 
 
 Copy the generated code block into a `.json` file, then import it as described above.
+
+### How to merge new papers into your database
+The exported backup is a JSON array: `[ {...}, {...} ]`.
+1. Export a backup.
+2. Open the exported file in a text editor.
+3. Paste the new paper object(s) before the final `]`, with a comma after the previous last object.
+4. Import the merged file.
+
+You can also give both JSON files to an AI and ask it to merge them into one array without changing any existing entries.
 
 ## Backup & Restore
 - Click **Export** to download your whole database as `literature_database_YYYY-MM-DD.json` (e.g., `literature_database_2026-11-29.json`).
